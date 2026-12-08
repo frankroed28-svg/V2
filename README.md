@@ -23,7 +23,7 @@ Konsensus = 60 % vagter + 40 % bedste købssignal. Under 0,95 købes der ikke. M
 
 ## Forskelle fra opslaget på X
 
-- **KOL Watch** ser som standard nye betalte boosts på DexScreener, ikke tweets. Med en xAI-nøgle i secret `XAI_API_KEY` søger Grok også på X. Det koster penge hos xAI, højst 60 kald pr. døgn.
+- **KOL Watch** ser som standard, om en mønts betalte boosts på DexScreener stiger, ikke tweets. Med en xAI-nøgle i secret `XAI_API_KEY` søger Grok også på X. Det koster penge hos xAI, højst 60 kald pr. døgn.
 - **Hvaler** er store købere lige nu, ikke wallets med en bevist god historik.
 - Opslaget viser ikke sine grænser for trailing stop, gevinst og holdetid. De er valgt her.
 - Hver handel betaler 1,5 % pr. vej, netværksgebyr og sin egen kurspåvirkning. Et stop fyldes til den kurs, der er, når botten ser den. Forsvinder puljen, er hele beløbet tabt.

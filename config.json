@@ -17,7 +17,7 @@
   "min_sells_h1": 20,
   "cost_pct": 1.5,
   "network_fee_usd": 0.15,
-  "watch_max": 300,
+  "watch_max": 900,
   "tick_sec": 20,
   "commit_every_sec": 60,
   "grok_model": "grok-4.7",

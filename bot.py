@@ -28,6 +28,18 @@ CPH = ZoneInfo("Europe/Copenhagen")
 QUOTES = {"SOL", "WSOL", "USDC", "USDT"}
 GUARDS = ("laas", "skjold", "holdere", "dev", "launch")
 HUNTERS = ("volumen", "kol", "hvaler", "momentum", "radar")
+# DexScreeners søgning giver 30 par pr. ord. Nye ord hver gang giver nye mønter.
+TERMS = ("pumpswap raydium meteora pump dog cat pepe ai trump elon inu frog baby moon santa christmas xmas grok meme coin sol "
+         "bonk wif doge shib king chad girl boy man bear bull ape monkey pig duck fish bird wolf penguin hamster rat cow goat "
+         "army world cup gold god jesus china japan usa america war peace love money rich poor job work house car food pizza "
+         "burger banana coffee beer weed game play bot agent robot gpt claude tech space mars alien ufo ghost devil angel "
+         "fire ice snow rain sun star green red blue black white pink fart poop ass sad happy smile cry brain rot just the "
+         "first official justice save free real new old big little mini super mega giga ultra turbo").split()
+GT_LISTS = ("new_pools", "trending_pools?duration=5m", "dexes/pumpswap/pools?sort=h24_tx_count_desc", "new_pools?page=2",
+            "trending_pools?duration=1h", "dexes/pumpswap/pools?sort=h24_tx_count_desc&page=2", "new_pools?page=3",
+            "trending_pools?duration=5m&page=2", "dexes/pumpswap/pools?sort=h24_volume_usd_desc", "new_pools?page=4",
+            "trending_pools?duration=1h&page=2", "dexes/meteora/pools?sort=h24_tx_count_desc", "new_pools?page=5",
+            "dexes/raydium/pools?sort=h24_tx_count_desc")
 POOLISH = {"AMM", "LOCKER", "BURN", "DEX", "PROGRAM", "BRIDGE", "CEX", "PLATFORM"}
 
 http = requests.Session()
@@ -69,7 +81,8 @@ def flatten(p):
     m5, h1 = tx.get("m5") or {}, tx.get("h1") or {}
     created = p.get("pairCreatedAt")
     age = (now() - created / 1000) / 60 if created else None
-    m = {"mint": p["baseToken"]["address"], "sym": clean(p["baseToken"].get("symbol")), "pair": p.get("pairAddress"),
+    m = {"mint": p["baseToken"]["address"], "sym": clean(p["baseToken"].get("symbol")), "dex": clean(p.get("dexId")), "boost": num((p.get("boosts") or {}).get("active")),
+         "pair": p.get("pairAddress"),
          "price": num(p.get("priceUsd")), "liq": num((p.get("liquidity") or {}).get("usd")), "age": age,
          "vol5": num(vol.get("m5")), "vol60": num(vol.get("h1")),
          "buys5": num(m5.get("buys")), "sells5": num(m5.get("sells")),
@@ -226,7 +239,7 @@ def exit_rule(p, m, t, new_attention):
 class Bot:
     def __init__(self, st):
         self.st, self.reports, self.trades, self.last_gt, self.last_disc = st, {}, {}, 0, 0
-        self.grok_seen, self.markets = {}, {}
+        self.grok_seen, self.too_old = {}, set()
 
     # ---- log og saldo
     def log(self, kind, sym, text, usd=None):
@@ -251,6 +264,14 @@ class Bot:
 
     def attention(self, mint, since):
         return [e for e in self.st["attention"].get(mint, []) if e["ts"] > since]
+
+    def watch_boosts(self, live):
+        """Stiger en mønts aktive boosts, mens vi følger den, tæller det som ny omtale."""
+        box = self.st["active_boosts"]
+        for mint, m in live.items():
+            if m["boost"] > box.get(mint, m["boost"]):
+                self.attend(mint, f"boost-{m['boost']:.0f}-{now():.0f}", "boost")
+            box[mint] = m["boost"]
 
     def ask_grok(self, m):
         """Valgfri. Grok søger på X efter store konti, der lige har nævnt mønten."""
@@ -277,38 +298,33 @@ class Bot:
 
     # ---- find mønter
     def discover(self):
-        found, first = set(), not self.st["boosts"]
-        for path in ("token-profiles/latest/v1", "token-boosts/latest/v1", "community-takeovers/latest/v1"):
+        found = set()
+        for path in ("token-profiles/latest/v1", "token-boosts/latest/v1", "token-boosts/top/v1", "community-takeovers/latest/v1"):
             try:
                 for it in get(f"{DEX}/{path}"):
                     mint = it.get("tokenAddress")
                     if it.get("chainId") != "solana" or not mint:
                         continue
                     found.add(mint)
-                    if "boosts" in path:
-                        total = num(it.get("totalAmount"))
-                        if not first and total > self.st["boosts"].get(mint, 0):
-                            self.attend(mint, f"boost-{total:.0f}", "boost")
-                        self.st["boosts"].pop(mint, None)   # nyest sidst, så oprydning fjerner de ældste
-                        self.st["boosts"][mint] = total
             except Exception as e:  # noqa: BLE001
                 self.error(path.split("/")[0], e)
-        for term in ("pumpswap", "raydium", "meteora"):
+        self.st["disc"] += 1
+        n = self.st["disc"]
+        for term in (TERMS[(n * 4 + i) % len(TERMS)] for i in range(4)):
             try:
                 found |= {p["baseToken"]["address"] for p in get(f"{DEX}/latest/dex/search", q=term).get("pairs") or []
                           if p.get("chainId") == "solana"}
             except Exception as e:  # noqa: BLE001
                 self.error("search", e)
-        self.st["disc"] += 1
-        path = ("new_pools", "trending_pools", "new_pools?page=2", "new_pools?page=3")[self.st["disc"] % 4]
+        path = GT_LISTS[n % len(GT_LISTS)]
         try:
             for it in get(f"{GT}/{path}")["data"]:
                 found.add(it["relationships"]["base_token"]["data"]["id"].split("_", 1)[1])
         except Exception as e:  # noqa: BLE001
-            self.error("geckoterminal", e)
+            self.error(f"geckoterminal {path.split('?')[0]}", e)
         self.last_gt = now()
         t, watch = now(), self.st["watch"]
-        watch.update({mint: t for mint in found})
+        watch.update({mint: t for mint in found if mint not in self.too_old})
         for mint in sorted(watch, key=watch.get)[:max(0, len(watch) - CFG["watch_max"])]:
             del watch[mint]
         self.st["seen"] = sorted(set(self.st["seen"]) | {x[:7] for x in found})   # kun til optælling
@@ -377,6 +393,7 @@ class Bot:
         self.log("SALG" if pnl > 0 else "TAB", p["sym"], why, pnl)
 
     def manage(self, live):
+        self.watch_boosts(live)
         for mint, p in list(self.st["pos"].items()):
             m = live.get(mint)
             if not m or m["price"] <= 0:
@@ -392,9 +409,16 @@ class Bot:
 
     def hunt(self, live):
         st, t, looked, seen = self.st, now(), 0, []
-        pool = [m for m in live.values() if m["age"] and CFG["min_age_min"] <= m["age"] <= CFG["max_age_h"] * 60
-                and m["liq"] >= CFG["min_liq"] and m["buys60"] + m["sells60"] >= 50 and m["price"] > 0
-                and m["mint"] not in st["pos"] and t - st["cool"].get(m["mint"], 0) > 300 and -15 < m["ch5"] < 80]
+        self.watch_boosts(live)
+        for m in live.values():     # for gamle og døde mønter skal ikke optage plads
+            if m["age"] and (m["age"] > CFG["max_age_h"] * 60 or (m["age"] > 60 and m["liq"] < 3000)) and m["mint"] not in st["pos"]:
+                self.too_old.add(m["mint"])
+                st["watch"].pop(m["mint"], None)
+        young = [m for m in live.values() if m["age"] and CFG["min_age_min"] <= m["age"] <= CFG["max_age_h"] * 60]
+        funded = [m for m in young if m["liq"] >= CFG["min_liq"]]
+        active = [m for m in funded if m["buys60"] + m["sells60"] >= 50 and m["price"] > 0]
+        pool = [m for m in active if m["mint"] not in st["pos"] and t - st["cool"].get(m["mint"], 0) > 300 and -15 < m["ch5"] < 80]
+        st["funnel"] = {"followed": len(live), "young": len(young), "funded": len(funded), "active": len(active)}
         hot = {m["mint"]: bool(self.attention(m["mint"], t - 300)) for m in pool}
         for m in sorted(pool, key=lambda m: (hot[m["mint"]], m["volx"], m["vol5"]), reverse=True):
             if m["mint"] not in self.reports:   # højst 8 nye sikkerhedstjek pr. runde
@@ -406,7 +430,8 @@ class Bot:
                 continue
             g, veto = guards(m, f)
             view = {"sym": m["sym"], "agents": {k: round(v, 2) for k, v in g.items()}, "veto": veto[0] if veto else None,
-                    **{k: m[k] for k in ("mint", "name", "img", "price", "liq", "ch5", "vol5")}, "age": round(m["age"])}
+                    **{k: m[k] for k in ("mint", "name", "img", "price", "liq", "ch5", "vol5")}, "age": round(m["age"]), "dex": m["dex"],
+                    "lp": round(f["lp"].get(m["pair"], f["lp_max"])), "first": st["first"].setdefault(m["mint"], round(t))}
             seen.append(view)
             if veto:
                 st["passed"].pop(m["mint"], None)
@@ -424,9 +449,13 @@ class Bot:
             if c >= CFG["consensus"] and len(st["pos"]) < CFG["max_positions"]:
                 self.buy(m, name, text, c)
                 view["bought"] = m["mint"] in st["pos"]
-        # Til siden: de mønter, der kom længst, og et par af de blokerede.
-        ok = sorted((v for v in seen if not v["veto"]), key=lambda v: v["score"], reverse=True)[:8]
-        st["looking"] = ok + [v for v in seen if v["veto"]][:12 - len(ok)]
+        # Til siden: købte først, derefter dem botten senest har opdaget. Godkendte får mindst halvdelen af pladserne.
+        seen.sort(key=lambda v: (bool(v.get("bought")), v["first"]), reverse=True)
+        ok = [v for v in seen if not v["veto"]]
+        bad = [v for v in seen if v["veto"]]
+        st["looking"] = sorted(ok[:max(8, 16 - len(bad))] + bad[:max(8, 16 - len(ok))],
+                               key=lambda v: (bool(v.get("bought")), v["first"]), reverse=True)
+        st["funnel"]["safe"] = len(ok)
 
     def book(self, label):
         """Skriv dagen (eller en tabt runde) i historikken."""
@@ -448,14 +477,14 @@ class Bot:
             self.log("NY RUNDE", "", f"pengene var brugt op, ny start med ${CFG['start_usd']}")
         st["attention"] = {k: v for k, v in st["attention"].items() if t - v[-1]["ts"] < 7200}
         st["cool"] = {k: v for k, v in st["cool"].items() if t - v < 3600}
-        for k in list(st["boosts"])[:-3000]:
-            del st["boosts"][k]
+        st["first"] = {k: v for k, v in st["first"].items() if t - v < 90000}
+        st["active_boosts"] = {k: v for k, v in st["active_boosts"].items() if k in st["watch"] or k in st["pos"]}
         if len(st["curve"]) > 1000:     # halvér opløsningen på den ældste halvdel
             st["curve"] = st["curve"][:500:2] + st["curve"][500:]
 
     def tick(self):
         self.upkeep()
-        if now() - self.last_disc >= 60:
+        if now() - self.last_disc >= 30:
             self.last_disc = now()
             self.discover()
         pos = self.st["pos"]
@@ -485,8 +514,8 @@ def new_day(equity):
 
 def new_state():
     return {"start": now(), "updated": now(), "cash": CFG["start_usd"], "pos": {}, "closed": [], "log": [],
-            "curve": [[round(now()), CFG["start_usd"]]], "watch": {}, "seen": [], "boosts": {}, "attention": {},
-            "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "looking": [], "ticks": 0, "disc": 0, "grok_calls": 0,
+            "curve": [[round(now()), CFG["start_usd"]]], "watch": {}, "seen": [], "active_boosts": {}, "attention": {},
+            "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "looking": [], "first": {}, "funnel": {}, "ticks": 0, "disc": 0, "grok_calls": 0,
             "round": 1, "won": 0, "lost": 0, "day": new_day(CFG["start_usd"]), "history": []}
 
 
@@ -510,7 +539,7 @@ def save(st):
          "round": st["round"], "won": st["won"], "lost": st["lost"], "day": st["day"], "scanned": len(st["seen"]),
          "passed": len(st["passed"]), "blocked": len(st["blocked"])}
     (DATA / "dashboard.json").write_text(json.dumps({
-        **s, "looking": st["looking"], "need": CFG["consensus"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": st["log"][:40], "curve": st["curve"],
+        **s, "looking": st["looking"], "funnel": st["funnel"], "need": CFG["consensus"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": st["log"][:40], "curve": st["curve"],
         "errors": st["errors"], "history": st["history"], "grok": st["grok_calls"]}, ensure_ascii=False))
     clock = lambda ts: datetime.fromtimestamp(ts, CPH).strftime("%d/%m %H:%M")  # noqa: E731
     lines = [f"# v2: ${eq:.2f}", "", f"Runde {st['round']}, startede {clock(st['start'])} med ${CFG['start_usd']} papirpenge. "

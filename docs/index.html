@@ -25,6 +25,7 @@ svg{display:block;width:100%;max-width:440px;margin:auto}svg text{fill:var(--ink
 #coin header{display:flex;gap:12px;align-items:center}#coin img{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}#coin img[hidden]{display:none}#coin header b{display:block;font-size:18px;overflow-wrap:anywhere}
 #coin dl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}#coin dt{color:var(--dim);font-size:14px}#coin dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 a{color:var(--blue)}#link{display:block;text-align:center;padding:10px;border:1.5px solid var(--blue);border-radius:8px;text-decoration:none;font-weight:600}
+.f{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-top:8px}.f i{grid-column:1/-1;height:8px;border-radius:4px;background:var(--blue);min-width:3px}
 .p+.p{margin-top:18px}.p header{display:flex;justify-content:space-between;font-weight:600}
 .track{position:relative;height:8px;border-radius:4px;background:var(--line);margin:12px 0 6px}
 .track i{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;margin-left:-8px;background:var(--ink);border:3px solid var(--card)}
@@ -40,6 +41,7 @@ td:last-child{text-align:right;padding-right:0;white-space:nowrap}tr:first-child
 <section><h1>v2 bot · papirpenge</h1><div class="big num" id="eq">…</div><div id="sub" class="dim"></div><div id="live"><span id="dot"></span><span id="beat">Henter data</span></div></section>
 <section><h2>Agenterne arbejder</h2><svg id="wheel" viewBox="0 0 360 322" role="img" aria-label="De 10 agenters score for den viste mønt"></svg><div id="verdict"></div><div id="coin" hidden><header><img id="img" alt="" hidden><div><b id="cname"></b><span class="dim" id="csym"></span></div></header><dl><div><dt>Kurs</dt><dd id="cprice"></dd></div><div><dt>Seneste 5 min.</dt><dd id="cch"></dd></div><div><dt>Alder</dt><dd id="cage"></dd></div><div><dt>Penge i puljen</dt><dd id="cliq"></dd></div></dl><a id="link" target="_blank" rel="noopener noreferrer">Se mønten på DexScreener</a></div><div id="coins"></div><p class="dim" style="margin:12px 0 0;text-align:center">Tryk på en mønt for at blive på den, og tryk igen for at slippe. Viser de seneste rigtige tjek. Grøn er sikkerhed, blå er købssignal.</p></section>
 <section class="stats"><div><b class="num" id="scanned">–</b><span class="dim">Set i dag</span></div><div><b class="num" id="passed">–</b><span class="dim">Godkendt</span></div><div><b class="num" id="blocked">–</b><span class="dim">Blokeret</span></div><div><b class="num" id="wl">–</b><span class="dim">Vundet/tabt</span></div></section>
+<section><h2>Derfor er der få mønter tilbage</h2><div id="funnel"></div></section>
 <div class="two"><section><h2>Åbne positioner</h2><div id="pos"></div></section><section><h2>Saldo</h2><svg id="curve" viewBox="0 0 360 170" role="img" aria-label="Saldo over tid"></svg></section></div>
 <section><h2>Log</h2><table id="log"></table></section>
 <section><h2>Dag for dag</h2><table id="days"></table></section>
@@ -56,7 +58,7 @@ let D=null,pick=null,wake=null;
 const dex=m=>"https://dexscreener.com/solana/"+encodeURIComponent(m),price=p=>"$"+p.toLocaleString("da-DK",{maximumSignificantDigits:4,maximumFractionDigits:12});
 $("img").onerror=()=>$("img").hidden=true;
 function coin(m){$("coin").hidden=!m?.mint;if(!m?.mint)return;const i=$("img"),src=(m.img||"").startsWith("https://cdn.dexscreener.com/")?m.img:"";if(i.getAttribute("src")!==src){i.hidden=!src;src?i.src=src:i.removeAttribute("src")}
- $("cname").textContent=m.name||m.sym;$("csym").textContent=m.sym+" · Solana";$("cprice").textContent=price(m.price);$("cch").textContent=(m.ch5<0?"−":"+")+Math.abs(m.ch5).toLocaleString("da-DK",{maximumFractionDigits:1})+" %";$("cch").className=m.ch5>0?"up":m.ch5<0?"down":"";
+ $("cname").textContent=m.name||m.sym;$("csym").textContent=m.sym+" · fundet kl. "+(m.first?time(m.first):"–");$("cprice").textContent=price(m.price);$("cch").textContent=(m.ch5<0?"−":"+")+Math.abs(m.ch5).toLocaleString("da-DK",{maximumFractionDigits:1})+" %";$("cch").className=m.ch5>0?"up":m.ch5<0?"down":"";
  $("cage").textContent=m.age<120?m.age+" min.":Math.round(m.age/60)+" timer";$("cliq").textContent="$"+Math.round(m.liq).toLocaleString("da-DK");$("link").href=dex(m.mint)}
 // Møntnavne kommer udefra: altid textContent, aldrig innerHTML.
 function rows(id,list,empty){const t=$(id);t.replaceChildren();(list.length?list:[[empty]]).forEach(r=>{const tr=t.insertRow();r.forEach(c=>{const td=tr.insertCell();td.textContent=c?.v??c??"";if(c?.c!=null)td.className=c.c>0?"up":c.c<0?"down":""});if(r.length===1)tr.cells[0].style.cssText="text-align:left;white-space:normal"})}
@@ -84,12 +86,13 @@ function curve(c,start){const s=$("curve");s.replaceChildren();const v=c.map(p=>
 function positions(d){const b=$("pos");b.replaceChildren();if(!d.pos.length)E(b,"div","dim","Ingen lige nu. Botten venter på et sikkert signal.");
  d.pos.forEach(x=>{const p=E(b,"div","p"),h=E(p,"header"),q=x.value+x.got-x.cost,ch=(x.price/x.entry-1)*100,at=c=>Math.max(0,Math.min(100,(c+d.stop)/(d.stop+d.tp)*100))+"%";const a=E(h,x.mint?"a":"span","",x.sym);if(x.mint){a.href=dex(x.mint);a.target="_blank";a.rel="noopener noreferrer"}E(h,"span","num "+(q>0?"up":"down"),sign(q));E(p,"div","dim",x.why+" · "+usd(x.cost));
  const t=E(p,"div","track");E(t,"u").style.left=at(0);E(t,"i").style.left=at(ch);const e=E(p,"div","ends dim");E(e,"span","",`Stop −${d.stop}%`);E(e,"span","num",`Kurs ${ch<0?"−":"+"}${Math.abs(ch).toFixed(0)}%`);E(e,"span","",`Gevinst +${d.tp}%`)})}
+function funnel(f){const b=$("funnel");b.replaceChildren();[["followed","Følges lige nu"],["young","10 min. til 24 timer gamle"],["funded","Mindst $15.000 i puljen"],["active","Mindst 50 handler på en time"],["safe","Godkendt af vagterne"]].forEach(([k,t])=>{const r=E(b,"div","f");E(r,"span","",t);E(r,"b","num",f?.[k]??"–");E(r,"i").style.width=(f?.followed?Math.sqrt((f[k]||0)/f.followed)*100:0)+"%"})}
 function beat(){if(!D)return;const s=Math.max(0,Math.round(Date.now()/1000-D.updated)),ago=s<90?s+" sek.":Math.round(s/60)<120?Math.round(s/60)+" min.":Math.round(s/3600)+" timer",L=$("live");
  L.className=s<480?"up ok":s<1200?"warn":"down";$("beat").textContent=(s<480?"Arbejder":s<1200?"Forsinket":"Ser ud til at være stoppet")+" · livstegn for "+ago+" siden"}
 async function load(){try{const r=await fetch(SRC+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json();if(D&&d.updated<D.updated)return;const p=d.equity-d.start_usd,today=d.equity-d.day.from;D=d;
  $("eq").textContent=usd(d.equity);$("eq").className="big num "+(p>0?"up":p<0?"down":"");$("sub").textContent=`${sign(p)} siden start med ${usd(d.start_usd)} · runde ${d.round}`;
  for(const k of["scanned","passed","blocked"])$(k).textContent=d[k].toLocaleString("da-DK");$("wl").textContent=d.won+"/"+d.lost;
- positions(d);if(d.curve.length)curve(d.curve,d.start_usd);
+ positions(d);funnel(d.funnel);if(d.curve.length)curve(d.curve,d.start_usd);
  rows("log",d.log.map(x=>[time(x.ts),`${x.kind} ${x.sym}: ${x.text}`,x.usd==null?"":{v:sign(x.usd),c:x.usd}]),"Intet endnu");
  rows("days",[["I dag",`${d.day.won} vundet, ${d.day.lost} tabt`,{v:sign(today),c:today}],...d.history.slice().reverse().map(n=>[n.label,`${n.won} vundet, ${n.lost} tabt`,{v:sign(n.to-n.from),c:n.to-n.from}])]);beat()
 }catch{if(!D)$("beat").textContent="Kan ikke hente data. Prøver igen om lidt."}}

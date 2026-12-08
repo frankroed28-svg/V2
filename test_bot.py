@@ -30,9 +30,9 @@ def world(monkeypatch, tmp_path):
 
     def get(url, **kw):
         if "/tokens/v1/" in url:
-            return [w["pair"]] if w["pair"] else []
+            return [{**w["pair"], "boosts": {"active": w["boost"]}}] if w["pair"] else []
         if "boosts" in url:
-            return [{"chainId": "solana", "tokenAddress": MINT, "totalAmount": w["boost"]}]
+            return [{"chainId": "solana", "tokenAddress": MINT}]
         if url.endswith("/report"):
             if w["report"] is None:
                 raise RuntimeError("nede")
@@ -163,3 +163,12 @@ def test_old_state_is_migrated(tmp_path, monkeypatch):
     (tmp_path / "state.json").write_text(json.dumps({**old, "cash": 100, "closed": [{"pnl": -20}]}))
     st = B.load()
     assert st["cash"] == 100 and st["lost"] == 1 and st["round"] == 1
+
+
+def test_old_coins_are_dropped_and_search_varies(world):
+    world["pair"] = pair(pairCreatedAt=(time.time() - 90 * 3600) * 1000)
+    bot = world["bot"]
+    bot.tick()
+    assert MINT not in bot.st["watch"]
+    bot.discover()
+    assert MINT not in bot.st["watch"] and bot.st["disc"] == 2
