@@ -41,7 +41,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(B, "get", get)
     monkeypatch.setattr(B, "DATA", tmp_path)
     monkeypatch.delenv("XAI_API_KEY", raising=False)
-    w["bot"] = B.Bot(B.new_state("t"))
+    w["bot"] = B.Bot(B.new_state())
     return w
 
 
@@ -67,8 +67,8 @@ def test_attention_plus_volume_buys_then_second_attention_sells(world):
 
 def test_flat_round_trip_costs_money(world):
     spike(world)
-    world["bot"].finish()
-    assert world["bot"].st["closed"][0]["pnl"] < -1.5
+    p = world["bot"].st["pos"][MINT]
+    assert p["value"] - p["cost"] < -1.5
 
 
 def test_stop_fills_at_real_price_not_at_minus_12(world):
@@ -122,13 +122,43 @@ def test_trades_parsing_big_buyers_and_dip():
     assert B.dip_reclaim(trades, 0.8) and not B.dip_reclaim(trades, 0.45)
 
 
-def test_run_survives_restart_and_files_are_clean(world, monkeypatch, tmp_path):
-    monkeypatch.setenv("GITHUB_RUN_ID", "7")
+def test_restart_keeps_money_and_position_and_files_are_clean(world, monkeypatch, tmp_path):
     monkeypatch.setitem(B.CFG, "tick_sec", 0.05)
-    B.run(0.3, False, False)
-    first = json.loads((tmp_path / "state.json").read_text())
-    B.run(0.3, True, False)
-    second = json.loads((tmp_path / "state.json").read_text())
-    assert second["start"] == first["start"] and second["ticks"] > first["ticks"] and second["status"] == "slut"
-    assert len((tmp_path / "nights.jsonl").read_text().splitlines()) == 1
+    spike(world)
+    B.save(world["bot"].st)
+    B.run(0.2, False)
+    st = B.load()
+    assert MINT in st["pos"] and st["cash"] == pytest.approx(54) and st["ticks"] > 2
     assert "<b>" not in (tmp_path / "STATUS.md").read_text() + (tmp_path / "dashboard.json").read_text()
+
+
+def test_interrupt_saves(world, monkeypatch, tmp_path):
+    def stop(self):
+        self.st["cash"] = 99
+        raise KeyboardInterrupt
+    monkeypatch.setattr(B.Bot, "tick", stop)
+    B.run(5, False)
+    assert B.load()["cash"] == 99
+
+
+def test_new_day_keeps_money_and_position(world, monkeypatch):
+    spike(world)
+    monkeypatch.setattr(B, "today", lambda: "2099-01-01")
+    world["bot"].upkeep()
+    st = world["bot"].st
+    assert len(st["history"]) == 1 and MINT in st["pos"] and st["cash"] == pytest.approx(54) and st["day"]["won"] == 0
+
+
+def test_broke_starts_new_round_and_shows_the_loss(world):
+    st = world["bot"].st
+    st["cash"] = 20
+    world["bot"].upkeep()
+    assert st["round"] == 2 and st["cash"] == 120 and st["history"][0]["to"] == 20 and "tabt" in st["history"][0]["label"]
+
+
+def test_old_state_is_migrated(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "DATA", tmp_path)
+    old = {k: v for k, v in B.new_state().items() if k not in ("won", "lost", "day", "history", "round")}
+    (tmp_path / "state.json").write_text(json.dumps({**old, "cash": 100, "closed": [{"pnl": -20}]}))
+    st = B.load()
+    assert st["cash"] == 100 and st["lost"] == 1 and st["round"] == 1

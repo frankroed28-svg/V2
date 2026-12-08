@@ -1,10 +1,12 @@
-# v2: nat-bot til memecoins (papirpenge)
+# v2: memecoin-bot (papirpenge)
 
-Starter med $120 papirpenge og handler friske Solana-memecoins i 8,5 time. Ingen wallet, ingen nøgler, ingen rigtige køb.
+Startede med $120 papirpenge og handler friske Solana-memecoins døgnet rundt. Ingen wallet, ingen nøgler, ingen rigtige køb.
 
-- **Resultat nu:** [data/STATUS.md](data/STATUS.md)
-- **Start en ny nat:** Actions → v2 nat-bot → Run workflow
-- **Stop:** Actions → v2 nat-bot → Cancel workflow
+- **Resultat nu:** [STATUS](../../blob/data/data/STATUS.md)
+- **Stop:** Actions → v2 bot → menuen ••• → Disable workflow, og afbryd derefter kørslen med Cancel workflow
+- **Start igen:** Enable workflow og derefter Run workflow
+- **Er saldoen under $25 uden åbne positioner**, er runden tabt, og en ny starter med $120. Tabet står i "Dag for dag".
+- **Drift:** hver kørsel varer 5 timer og 40 minutter og starter selv den næste. Et ur hver 2. time er reserve. Saldo og positioner ligger på branch `data`.
 - **Regler:** [config.json](config.json)
 
 ## De 10 agenter
@@ -21,7 +23,7 @@ Konsensus = 60 % vagter + 40 % bedste købssignal. Under 0,95 købes der ikke. M
 
 ## Forskelle fra opslaget på X
 
-- **KOL Watch** ser som standard nye betalte boosts på DexScreener, ikke tweets. Med en xAI-nøgle i secret `XAI_API_KEY` søger Grok også på X. Det koster penge hos xAI, højst 60 kald pr. nat.
+- **KOL Watch** ser som standard nye betalte boosts på DexScreener, ikke tweets. Med en xAI-nøgle i secret `XAI_API_KEY` søger Grok også på X. Det koster penge hos xAI, højst 60 kald pr. døgn.
 - **Hvaler** er store købere lige nu, ikke wallets med en bevist god historik.
 - Opslaget viser ikke sine grænser for trailing stop, gevinst og holdetid. De er valgt her.
 - Hver handel betaler 1,5 % pr. vej, netværksgebyr og sin egen kurspåvirkning. Et stop fyldes til den kurs, der er, når botten ser den. Forsvinder puljen, er hele beløbet tabt.

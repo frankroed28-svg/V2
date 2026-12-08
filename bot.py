@@ -1,15 +1,16 @@
-"""v2: nat-bot til friske Solana-memecoins. KUN PAPIRPENGE.
+"""v2: bot til friske Solana-memecoins, døgnet rundt. KUN PAPIRPENGE.
 
 Ingen wallet, ingen private nøgler, ingen rigtige ordrer. Kun læsning af offentlige data.
 10 agenter: 5 vagter skal godkende sikkerheden, 5 jægere leder efter et købssignal.
 
-  python bot.py run --seconds 600 --final     # kør en kort nat lokalt
+  python bot.py run --seconds 600     # kør lokalt i 10 minutter
 """
 import argparse
 import json
 import os
 import re
 import subprocess
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -285,6 +286,7 @@ class Bot:
                         total = num(it.get("totalAmount"))
                         if not first and total > self.st["boosts"].get(mint, 0):
                             self.attend(mint, f"boost-{total:.0f}", "boost")
+                        self.st["boosts"].pop(mint, None)   # nyest sidst, så oprydning fjerner de ældste
                         self.st["boosts"][mint] = total
             except Exception as e:  # noqa: BLE001
                 self.error(path.split("/")[0], e)
@@ -362,6 +364,11 @@ class Bot:
         self.st["closed"].append({"ts": round(now()), "sym": p["sym"], "mint": mint, "setup": p["setup"],
                                   "cost": round(p["cost"], 2), "pnl": round(pnl, 2), "why": why,
                                   "min": round((now() - p["ts"]) / 60, 1)})
+        del self.st["closed"][:-200]
+        with open(DATA / "trades.jsonl", "a") as fh:
+            fh.write(json.dumps(self.st["closed"][-1], ensure_ascii=False) + "\n")
+        for box in (self.st, self.st["day"]):
+            box["won" if pnl > 0 else "lost"] += 1
         self.st["cool"][mint] = now()
         del self.st["pos"][mint]
         self.log("SALG" if pnl > 0 else "TAB", p["sym"], why, pnl)
@@ -413,7 +420,33 @@ class Bot:
             if c >= CFG["consensus"] and len(st["pos"]) < CFG["max_positions"]:
                 self.buy(m, name, text, c)
 
+    def book(self, label):
+        """Skriv dagen (eller en tabt runde) i historikken."""
+        d = self.st["day"]
+        self.st["history"].append({"label": label, "from": d["from"], "to": round(self.equity(), 2),
+                                   "won": d["won"], "lost": d["lost"]})
+        del self.st["history"][:-60]
+
+    def upkeep(self):
+        """Ny dag ved midnat, ny runde når pengene er brugt op, og oprydning så filerne ikke vokser."""
+        st, t = self.st, now()
+        if st["day"]["date"] != today():
+            self.book(st["day"]["date"])
+            st.update(day=new_day(self.equity()), seen=[], passed={}, blocked={}, errors={}, grok_calls=0)
+        if not st["pos"] and st["cash"] < CFG["broke_usd"]:
+            self.book(f"{st['day']['date']}, runde {st['round']} tabt")
+            st["round"] += 1
+            st.update(cash=CFG["start_usd"], won=0, lost=0, start=t, curve=[], day=new_day(CFG["start_usd"]))
+            self.log("NY RUNDE", "", f"pengene var brugt op, ny start med ${CFG['start_usd']}")
+        st["attention"] = {k: v for k, v in st["attention"].items() if t - v[-1]["ts"] < 7200}
+        st["cool"] = {k: v for k, v in st["cool"].items() if t - v < 3600}
+        for k in list(st["boosts"])[:-3000]:
+            del st["boosts"][k]
+        if len(st["curve"]) > 1000:     # halvér opløsningen på den ældste halvdel
+            st["curve"] = st["curve"][:500:2] + st["curve"][500:]
+
     def tick(self):
+        self.upkeep()
         if now() - self.last_disc >= 60:
             self.last_disc = now()
             self.discover()
@@ -432,103 +465,103 @@ class Bot:
         if not self.st["curve"] or now() - self.st["curve"][-1][0] >= 60:
             self.st["curve"].append([round(now()), round(self.equity(), 2)])
 
-    def finish(self):
-        try:
-            live = quotes(self.st["pos"], {k: p["pair"] for k, p in self.st["pos"].items()}) if self.st["pos"] else {}
-        except Exception as e:  # noqa: BLE001
-            self.error("kurser", e)
-            live = {}
-        for mint, p in list(self.st["pos"].items()):
-            # Svarer datakilden ikke, bruges sidst kendte kurs og pulje.
-            self.sell(mint, 1.0, "natten er slut", live.get(mint) or {"price": p["price"], "liq": p["liq"]})
-        self.st["status"] = "slut"
-        self.st["curve"].append([round(now()), round(self.st["cash"], 2)])
-
 
 # ---------------------------------------------------------------- gem og vis
-def new_state(run_id):
-    return {"run": run_id, "status": "kører", "start": now(), "updated": now(), "cash": CFG["start_usd"], "pos": {},
-            "closed": [], "log": [], "curve": [[round(now()), CFG["start_usd"]]], "watch": {}, "seen": [], "boosts": {},
-            "attention": {}, "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "best": None, "ticks": 0, "disc": 0,
-            "grok_calls": 0}
+def today():
+    return datetime.now(CPH).strftime("%Y-%m-%d")
 
 
-def summary(st):
-    wins = [c for c in st["closed"] if c["pnl"] > 0]
-    eq = st["cash"] + sum(p["value"] for p in st["pos"].values())
-    return {"run": st["run"], "status": st["status"], "start": round(st["start"]), "updated": round(st["updated"]),
-            "start_usd": CFG["start_usd"], "equity": round(eq, 2), "wins": len(wins), "losses": len(st["closed"]) - len(wins),
-            "scanned": len(st["seen"]), "passed": len(st["passed"]), "blocked": len(st["blocked"])}
+def new_day(equity):
+    return {"date": today(), "from": round(equity, 2), "won": 0, "lost": 0}
+
+
+def new_state():
+    return {"start": now(), "updated": now(), "cash": CFG["start_usd"], "pos": {}, "closed": [], "log": [],
+            "curve": [[round(now()), CFG["start_usd"]]], "watch": {}, "seen": [], "boosts": {}, "attention": {},
+            "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "best": None, "ticks": 0, "disc": 0, "grok_calls": 0,
+            "round": 1, "won": 0, "lost": 0, "day": new_day(CFG["start_usd"]), "history": []}
+
+
+def load():
+    f = DATA / "state.json"
+    if not f.exists():
+        return new_state()
+    old = json.loads(f.read_text())
+    if "won" not in old:    # fra den første udgave, der kun kørte om natten
+        old["won"] = sum(c["pnl"] > 0 for c in old["closed"])
+        old["lost"] = len(old["closed"]) - old["won"]
+        old["day"] = {**new_day(CFG["start_usd"]), "won": old["won"], "lost": old["lost"]}
+    return {**new_state(), **old}
 
 
 def save(st):
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "state.json").write_text(json.dumps(st, ensure_ascii=False))
-    s = summary(st)
-    nights = [json.loads(x) for x in (DATA / "nights.jsonl").read_text().splitlines()] if (DATA / "nights.jsonl").exists() else []
+    eq = round(st["cash"] + sum(p["value"] for p in st["pos"].values()), 2)
+    s = {"updated": round(st["updated"]), "start": round(st["start"]), "start_usd": CFG["start_usd"], "equity": eq,
+         "round": st["round"], "won": st["won"], "lost": st["lost"], "day": st["day"], "scanned": len(st["seen"]),
+         "passed": len(st["passed"]), "blocked": len(st["blocked"])}
     (DATA / "dashboard.json").write_text(json.dumps({
-        **s, "consensus": CFG["consensus"], "best": st["best"], "pos": list(st["pos"].values()), "log": st["log"][:40],
-        "curve": st["curve"], "errors": st["errors"], "nights": nights[-14:], "grok": st["grok_calls"]}, ensure_ascii=False))
+        **s, "best": st["best"], "pos": list(st["pos"].values()), "log": st["log"][:40], "curve": st["curve"],
+        "errors": st["errors"], "history": st["history"], "grok": st["grok_calls"]}, ensure_ascii=False))
     clock = lambda ts: datetime.fromtimestamp(ts, CPH).strftime("%d/%m %H:%M")  # noqa: E731
-    lines = [f"# v2: ${s['equity']:.2f}", "", f"Startede med ${s['start_usd']:.0f} papirpenge. Status: **{s['status']}**. "
-             f"Opdateret {clock(s['updated'])}.", "", "| | |", "|---|---|", f"| Gevinster / tab | {s['wins']} / {s['losses']} |",
-             f"| Mønter set | {s['scanned']} |", f"| Godkendt af vagterne | {s['passed']} |", f"| Blokeret | {s['blocked']} |", "",
+    lines = [f"# v2: ${eq:.2f}", "", f"Runde {st['round']}, startede {clock(st['start'])} med ${CFG['start_usd']} papirpenge. "
+             f"Opdateret {clock(st['updated'])}.", "", "| | |", "|---|---|", f"| I dag | {eq - st['day']['from']:+.2f} $ |",
+             f"| Gevinster / tab | {st['won']} / {st['lost']} |", f"| Mønter set i dag | {s['scanned']} |",
+             f"| Godkendt af vagterne i dag | {s['passed']} |", f"| Blokeret i dag | {s['blocked']} |", "",
              "## Log", "", "| Tid | | Mønt | Hvorfor | $ |", "|---|---|---|---|---|"]
-    lines += [f"| {clock(x['ts'])} | {x['kind']} | `{x['sym']}` | {x['text'].replace('|', '/')} | "
+    lines += [f"| {clock(x['ts'])} | {x['kind']} | `{x['sym'] or '-'}` | {x['text'].replace('|', '/')} | "
               f"{'' if x['usd'] is None else format(x['usd'], '+.2f')} |" for x in st["log"][:30]]
+    if st["history"]:
+        lines += ["", "## Dag for dag", "", "| Dag | Vundet / tabt | $ |", "|---|---|---|"]
+        lines += [f"| {h['label']} | {h['won']} / {h['lost']} | {h['to'] - h['from']:+.2f} |" for h in st["history"][::-1]]
     if st["errors"]:
-        lines += ["", "## Datakilder, der ikke svarede", ""] + [f"- {k}: {v} gange" for k, v in st["errors"].items()]
+        lines += ["", "## Datakilder, der ikke svarede i dag", ""] + [f"- {k}: {v} gange" for k, v in st["errors"].items()]
     (DATA / "STATUS.md").write_text("\n".join(lines) + "\n")
 
 
 def push():
-    def git(*a):
-        return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
-    git("add", "data")
-    if git("diff", "--cached", "--quiet").returncode:
-        git("commit", "-m", f"v2: papir-status {datetime.now(CPH):%d/%m %H:%M}")
-    for _ in range(3):
-        r = git("push", "origin", "HEAD:main")
-        if r.returncode == 0:
-            return
-        git("pull", "--rebase", "-X", "theirs", "origin", "main")
-        time.sleep(2)
-    print("push fejlede:", r.stderr[-300:], flush=True)
+    """Læg data/ på branch 'data' som ét commit uden historik, så repoet ikke vokser dag for dag."""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "GIT_INDEX_FILE": f"{tmp}/index"}
+
+        def git(*a):
+            return subprocess.run(["git", *a], cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout.strip()
+        try:
+            git("add", "-f", "data")
+            commit = git("commit-tree", git("write-tree"), "-m", f"v2: papir-status {datetime.now(CPH):%d/%m %H:%M}")
+            git("push", "-f", "origin", f"{commit}:refs/heads/data")
+        except subprocess.CalledProcessError as e:
+            print("push fejlede:", e.stderr[-300:], flush=True)
 
 
-def run(seconds, final, commit):
-    run_id, f = os.environ.get("GITHUB_RUN_ID", f"lokal-{int(now())}"), DATA / "state.json"
-    st = json.loads(f.read_text()) if f.exists() else None
-    if st and st["run"] != run_id and st["status"] != "slut":
-        st["status"] = "afbrudt"
-        with open(DATA / "nights.jsonl", "a") as fh:
-            fh.write(json.dumps(summary(st)) + "\n")
-    if not st or st["run"] != run_id or st["status"] == "slut":
-        st = new_state(run_id)
+def run(seconds, commit):
+    DATA.mkdir(parents=True, exist_ok=True)
+    st = load()
     bot, end, last = Bot(st), now() + seconds, 0
-    while now() < end:
-        t = now()
-        bot.tick()
-        save(st)
-        if commit and now() - last >= CFG["commit_every_sec"]:
-            last = now()
-            push()
-        time.sleep(max(0.0, min(CFG["tick_sec"] - (now() - t), end - now())))
-    if final:
-        bot.finish()
-        with open(DATA / "nights.jsonl", "a") as fh:
-            fh.write(json.dumps(summary(st)) + "\n")
+    try:
+        while now() < end:
+            t = now()
+            try:
+                bot.tick()
+            except Exception as e:  # noqa: BLE001  én dårlig runde må ikke stoppe botten
+                bot.error("runde", e)
+            save(st)
+            if commit and now() - last >= CFG["commit_every_sec"]:
+                last = now()
+                push()
+            time.sleep(max(0.0, min(CFG["tick_sec"] - (now() - t), end - now())))
+    except KeyboardInterrupt:   # GitHub afbryder, fx når koden ændres. Gem først.
+        print("afbrudt, gemmer", flush=True)
     save(st)
     if commit:
         push()
-    print(json.dumps(summary(st)), json.dumps(st["errors"]))
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["run"])
     ap.add_argument("--seconds", type=int, default=600)
-    ap.add_argument("--final", action="store_true", help="sælg alt og luk natten til sidst")
-    ap.add_argument("--commit", action="store_true", help="push status til main")
+    ap.add_argument("--commit", action="store_true", help="push status til branch data")
     a = ap.parse_args()
-    run(a.seconds, a.final, a.commit)
+    run(a.seconds, a.commit)

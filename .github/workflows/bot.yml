@@ -1,28 +1,28 @@
-name: v2 nat-bot
+name: v2 bot
 
-# Papirpenge. Starter med knappen Run workflow, eller når START ændres.
-# Kører 8,5 time i to job, fordi GitHub stopper et job efter 6 timer.
+# Papirpenge, døgnet rundt. GitHub stopper et job efter 6 timer, så hver kørsel starter selv den næste.
+# Uret er reserve: kører botten allerede, venter den nye kørsel bare i kø.
 on:
   push:
     branches: [main]
-    paths: ["START"]
+    paths: ["bot.py", "config.json", ".github/workflows/bot.yml"]
+  schedule:
+    - cron: "17 */2 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
+# Ny kode afbryder den gamle kørsel, som gemmer først. Alt andet venter i kø.
 concurrency:
   group: v2
-  cancel-in-progress: false
-
-env:
-  PYTHONUNBUFFERED: "1"
-  XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
-  foerste-halvdel:
+  bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 275
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
         with: {ref: main}
@@ -30,22 +30,22 @@ jobs:
         with: {python-version: "3.12"}
       - run: python -m pip install requests==2.34.2 pytest
       - run: python -m pytest -q
-      - run: |
+      - name: Hent saldo og positioner
+        run: |
+          # Kun hvis branchen slet ikke findes, må botten starte forfra.
+          if [ -n "$(git ls-remote --heads origin data)" ]; then
+            git fetch --depth=1 origin data
+            git restore --source=FETCH_HEAD -- data
+          fi
+      - name: Kør
+        env:
+          PYTHONUNBUFFERED: "1"
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python bot.py run --seconds 15300 --commit
-
-  anden-halvdel:
-    needs: foerste-halvdel
-    runs-on: ubuntu-latest
-    timeout-minutes: 275
-    steps:
-      - uses: actions/checkout@v4
-        with: {ref: main}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: python -m pip install requests==2.34.2
-      - run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python bot.py run --seconds 15300 --final --commit
+          exec python bot.py run --seconds 20400 --commit
+      - name: Start næste kørsel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bot.yml --repo "$GITHUB_REPOSITORY" --ref main

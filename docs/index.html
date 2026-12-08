@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>v2 nat-bot</title>
+<title>v2 bot</title>
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--ink:#141a26;--dim:#647086;--line:#dde2ec;--blue:#2457d6;--up:#12803f;--down:#c22a3e}
 @media(prefers-color-scheme:dark){:root{--bg:#0e121a;--card:#171d28;--ink:#eaeef6;--dim:#96a2b8;--line:#2a3343;--blue:#7ea2ff;--up:#4cc77c;--down:#ff7484}}
@@ -20,17 +20,17 @@ td:last-child{text-align:right;padding-right:0;white-space:nowrap}tr:first-child
 </style>
 </head>
 <body><main>
-<section><h1>v2 nat-bot · papirpenge</h1><div class="big num" id="eq">…</div><div id="sub" class="dim">Henter data</div></section>
-<section class="stats"><div><b class="num" id="scanned">–</b><span class="dim">Set</span></div><div><b class="num" id="passed">–</b><span class="dim">Godkendt</span></div><div><b class="num" id="blocked">–</b><span class="dim">Blokeret</span></div><div><b class="num" id="wl">–</b><span class="dim">Vundet/tabt</span></div></section>
+<section><h1>v2 bot · papirpenge</h1><div class="big num" id="eq">…</div><div id="sub" class="dim">Henter data</div></section>
+<section class="stats"><div><b class="num" id="scanned">–</b><span class="dim">Set i dag</span></div><div><b class="num" id="passed">–</b><span class="dim">Godkendt</span></div><div><b class="num" id="blocked">–</b><span class="dim">Blokeret</span></div><div><b class="num" id="wl">–</b><span class="dim">Vundet/tabt</span></div></section>
 <div class="two">
 <section><h2>Agenternes bedste bud</h2><svg id="wheel" viewBox="0 0 360 320" role="img" aria-label="De 10 agenters score"></svg></section>
-<section><h2>Saldo gennem natten</h2><svg id="curve" viewBox="0 0 360 170" role="img" aria-label="Saldo over tid"></svg><h2 style="margin-top:16px">Åbne positioner</h2><table id="pos"></table></section>
+<section><h2>Saldo</h2><svg id="curve" viewBox="0 0 360 170" role="img" aria-label="Saldo over tid"></svg><h2 style="margin-top:16px">Åbne positioner</h2><table id="pos"></table></section>
 </div>
 <section><h2>Log</h2><table id="log"></table></section>
-<section><h2>Tidligere nætter</h2><table id="nights"></table></section>
+<section><h2>Dag for dag</h2><table id="days"></table></section>
 </main>
 <script>
-const SRC="https://raw.githubusercontent.com/frankroed28-svg/V2/main/data/dashboard.json";
+const SRC="https://raw.githubusercontent.com/frankroed28-svg/V2/data/data/dashboard.json";
 const NAMES={laas:"Lås",skjold:"Skjold",holdere:"Holdere",dev:"Dev",launch:"Launch",volumen:"Volumen",kol:"KOL Watch",hvaler:"Hvaler",momentum:"Momentum",radar:"Radar"};
 const $=id=>document.getElementById(id),NS="http://www.w3.org/2000/svg";
 const usd=x=>"$"+x.toLocaleString("da-DK",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -50,15 +50,16 @@ function curve(c,start){const s=$("curve");s.replaceChildren();const v=c.map(p=>
  const X=t=>6+(t-t0)/(t1-t0)*348,Y=q=>140-(q-lo)/(hi-lo)*125;
  S(s,"line",{x1:6,x2:354,y1:Y(start),y2:Y(start),stroke:"var(--dim)","stroke-dasharray":"4 4"});
  S(s,"polyline",{points:c.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:"var(--blue)","stroke-width":2.5,"stroke-linejoin":"round"});
- S(s,"text",{x:6,y:162,style:"text-anchor:start"},time(t0));S(s,"text",{x:354,y:162,style:"text-anchor:end"},time(c.at(-1)[0]))}
-async function load(){try{const r=await fetch(SRC+"?t="+Date.now());if(!r.ok)throw 0;const d=await r.json(),p=d.equity-d.start_usd,old=Date.now()/1000-d.updated>1800&&d.status==="kører";
+ S(s,"text",{x:6,y:162,style:"text-anchor:start"},date(t0)+" "+time(t0));S(s,"text",{x:354,y:162,style:"text-anchor:end"},time(c.at(-1)[0]))}
+async function load(){try{const r=await fetch(SRC+"?t="+Date.now());if(!r.ok)throw 0;const d=await r.json(),p=d.equity-d.start_usd,old=Date.now()/1000-d.updated>1800;
  $("eq").textContent=usd(d.equity);$("eq").className="big num "+(p>0?"up":p<0?"down":"");
- $("sub").textContent=`${sign(p)} fra ${usd(d.start_usd)} · ${old?"stoppet uventet":d.status} · opdateret ${time(d.updated)}`;
- for(const k of["scanned","passed","blocked"])$(k).textContent=d[k].toLocaleString("da-DK");$("wl").textContent=d.wins+"/"+d.losses;
- wheel(d.best);curve(d.curve,d.start_usd);
+ $("sub").textContent=`${sign(p)} fra ${usd(d.start_usd)} · ${old?"ser ud til at være stoppet":"kører"} · runde ${d.round} · opdateret ${time(d.updated)}`;
+ for(const k of["scanned","passed","blocked"])$(k).textContent=d[k].toLocaleString("da-DK");$("wl").textContent=d.won+"/"+d.lost;
+ wheel(d.best);if(d.curve.length)curve(d.curve,d.start_usd);
  rows("pos",d.pos.map(x=>{const q=x.value+x.got-x.cost;return[x.sym,x.why,{v:sign(q),c:q}]}),"Ingen lige nu");
  rows("log",d.log.map(x=>[time(x.ts),`${x.kind} ${x.sym}: ${x.text}`,x.usd==null?"":{v:sign(x.usd),c:x.usd}]),"Ingen handler endnu");
- rows("nights",d.nights.slice().reverse().map(n=>[date(n.start),`${n.wins} vundet, ${n.losses} tabt`,{v:sign(n.equity-n.start_usd),c:n.equity-n.start_usd}]),"Første nat er ikke slut endnu");
+ const today=d.equity-d.day.from;
+ rows("days",[["I dag",`${d.day.won} vundet, ${d.day.lost} tabt`,{v:sign(today),c:today}],...d.history.slice().reverse().map(n=>[n.label,`${n.won} vundet, ${n.lost} tabt`,{v:sign(n.to-n.from),c:n.to-n.from}])]);
 }catch{$("sub").textContent="Kan ikke hente data lige nu. Prøver igen om et minut."}}
 wheel();load();setInterval(load,60000);
 </script></body></html>
