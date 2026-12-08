@@ -4,97 +4,100 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>v2 bot</title>
 <style>
-:root{--bg:#f3f5f9;--card:#fff;--ink:#141a26;--dim:#5d687d;--line:#dde2ec;--blue:#2457d6;--up:#12803f;--down:#c22a3e;--warn:#a35c00}
-@media(prefers-color-scheme:dark){:root{--bg:#0e121a;--card:#171d28;--ink:#eaeef6;--dim:#96a2b8;--line:#2a3343;--blue:#7ea2ff;--up:#4cc77c;--down:#ff7484;--warn:#f0b050}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-main{max-width:860px;margin:auto;padding:16px;display:grid;gap:12px}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
-h1{font-size:17px;margin:0}h2{font-size:15px;margin:0 0 10px}.dim{color:var(--dim);font-size:14px}
-.num,td:last-child{font-variant-numeric:tabular-nums}.big{font-size:44px;font-weight:700;line-height:1.15}
-.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
-#live{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;font-weight:600}
-#dot{width:11px;height:11px;border-radius:50%;background:currentColor;flex:none}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stats b{display:block;font-size:21px}
-.two{display:grid;gap:12px}@media(min-width:720px){.two{grid-template-columns:1fr 1fr}}
-svg{display:block;width:100%;max-width:440px;margin:auto}svg text{fill:var(--ink);font:13px system-ui,sans-serif;text-anchor:middle}
-.arc{transition:stroke-dasharray .35s}#beam{transition:transform .25s;transform-origin:180px 156px}
-#verdict{text-align:center;font-weight:600;min-height:48px;margin:4px 0 8px}
-#coins{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-#coins button{border:1.5px solid var(--line);border-radius:8px;padding:9px 12px;font:inherit;font-size:14px;background:none;color:var(--ink);cursor:pointer}#coins .up{color:var(--up)}#coins .down{color:var(--down)}#coins .on{border-color:var(--ink);font-weight:600}
-#coin{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 12px}#coin[hidden]{display:none}
-#coin header{display:flex;gap:12px;align-items:center}#coin img{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}#coin img[hidden]{display:none}#coin header b{display:block;font-size:18px;overflow-wrap:anywhere}
-#coin dl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}#coin dt{color:var(--dim);font-size:14px}#coin dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
-a{color:var(--blue)}#link{display:block;text-align:center;padding:10px;border:1.5px solid var(--blue);border-radius:8px;text-decoration:none;font-weight:600}
-.f{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-top:8px}.f i{grid-column:1/-1;height:8px;border-radius:4px;background:var(--blue);min-width:3px}
-.p+.p{margin-top:18px}.p header{display:flex;justify-content:space-between;font-weight:600}
-.track{position:relative;height:8px;border-radius:4px;background:var(--line);margin:12px 0 6px}
-.track i{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;margin-left:-8px;background:var(--ink);border:3px solid var(--card)}
-.track u{position:absolute;top:-3px;width:2px;height:14px;background:var(--dim)}
-.ends{display:flex;justify-content:space-between}
-table{width:100%;border-collapse:collapse}td{padding:8px 8px 8px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
-td:last-child{text-align:right;padding-right:0;white-space:nowrap}tr:first-child td{border-top:0}#log td:first-child{white-space:nowrap;color:var(--dim)}#log td:nth-child(2){width:100%}
-@media(prefers-reduced-motion:no-preference){.ok #dot{animation:b 1.6s infinite}@keyframes b{50%{opacity:.25}}}
-@media(prefers-reduced-motion:reduce){.arc,#beam{transition:none}}
+:root{--bg:#f6f6f8;--ink:#171a21;--dim:#5f6675;--line:#dcdfe6;--thread:#d42f45;--safe:#12803f;--sig:#2457d6;--up:#12803f;--down:#c22a3e;--warn:#a35c00}
+@media(prefers-color-scheme:dark){:root{--bg:#101217;--ink:#eceef3;--dim:#9aa2b2;--line:#2d323d;--thread:#f0485e;--safe:#4cc77c;--sig:#7ea2ff;--up:#4cc77c;--down:#ff7484;--warn:#f0b050}}
+*,:before,:after{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:20px 16px 32px}
+.dim{color:var(--dim);font-size:14px}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}.num,dd,td:last-child{font-variant-numeric:tabular-nums}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:20px}h1{font-size:14px;font-weight:400;color:var(--dim);margin:0}
+#eq{font-size:38px;font-weight:700;line-height:1.1}.top>div:last-child{text-align:right}#delta{font-weight:600}
+/* den røde tråd */
+#thread{position:relative}#thread:before{content:"";position:absolute;left:11px;top:-8px;bottom:34px;width:2px;background:var(--thread)}
+details{position:relative;padding-left:36px}
+details:before{content:"";position:absolute;left:3px;top:15px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid var(--thread)}
+details[open]:before,details.on:before{background:var(--thread)}
+summary{list-style:none;cursor:pointer;padding:12px 24px 12px 0;position:relative;min-height:68px}summary::-webkit-details-marker{display:none}
+summary:after{content:"";position:absolute;right:4px;top:21px;width:10px;height:10px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]>summary:after{transform:rotate(225deg);top:25px}
+summary:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--sig);outline-offset:2px;border-radius:6px}
+h2{font-size:17px;margin:0;display:inline}.line{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim);font-size:15px}
+.body{padding:4px 0 20px}.body>*+*{margin-top:14px}
+#strip{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}#strip i{height:6px;border-radius:3px;background:var(--line);overflow:hidden}#strip b{display:block;height:100%;width:0;transition:width .25s}
+svg{display:block;width:100%}svg text{fill:var(--ink);font:13px system-ui,sans-serif;text-anchor:middle}#wheel{max-width:320px;margin:auto}#wheel g{cursor:pointer}.arc{transition:stroke-dasharray .3s}#wheel g.sel text{font-weight:700;text-decoration:underline}
+#coins{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}button{font:inherit;color:inherit;background:none;border:1.5px solid var(--line);border-radius:8px;padding:9px 12px;font-size:14px;white-space:nowrap;cursor:pointer}
+#coins .no{color:var(--dim);text-decoration:line-through}#coins .yes{color:var(--up)}#coins .now{border-color:var(--thread)}#coins [aria-pressed=true]{background:var(--thread);color:#fff;border-color:var(--thread)}@media(prefers-color-scheme:dark){#coins [aria-pressed=true]{color:#101217}}
+.coin{display:flex;gap:10px;align-items:center}.coin img{width:40px;height:40px;border-radius:50%;object-fit:cover}.coin img[hidden]{display:none}.coin div{min-width:0;flex:1;overflow-wrap:anywhere}.coin b{display:block}
+a{color:var(--sig)}dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:0}dt{color:var(--dim);font-size:14px}dd{margin:0;font-weight:600}
+.f{display:grid;grid-template-columns:1fr auto;gap:2px 8px}.f+.f{margin-top:8px}.f i{grid-column:1/-1;height:5px;border-radius:3px;background:var(--thread);min-width:3px}
+.p+.p{margin-top:18px}.p header,.ends{display:flex;justify-content:space-between}.p header{font-weight:600}
+.track{position:relative;height:6px;border-radius:3px;background:var(--line);margin:12px 0 8px}.track i{position:absolute;top:-4px;width:14px;height:14px;border-radius:50%;margin-left:-7px;background:var(--thread)}.track u{position:absolute;top:-3px;width:2px;height:12px;background:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}td:last-child{text-align:right;padding-right:0;white-space:nowrap}#log td:first-child,#days td:first-child{min-width:64px}#log td:nth-child(2){width:100%}#wheel g{outline:none}#wheel g:focus-visible text{text-decoration:underline}h3{font-size:15px;margin:0 0 4px}
+@media(prefers-reduced-motion:no-preference){details.on:before{animation:b 1.6s infinite}@keyframes b{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--thread) 30%,transparent)}}}
+@media(prefers-reduced-motion:reduce){.arc,#strip b{transition:none}}
 </style>
 </head>
 <body><main>
-<section><h1>v2 bot · papirpenge</h1><div class="big num" id="eq">…</div><div id="sub" class="dim"></div><div id="live"><span id="dot"></span><span id="beat">Henter data</span></div></section>
-<section><h2>Agenterne arbejder</h2><svg id="wheel" viewBox="0 0 360 322" role="img" aria-label="De 10 agenters score for den viste mønt"></svg><div id="verdict"></div><div id="coin" hidden><header><img id="img" alt="" hidden><div><b id="cname"></b><span class="dim" id="csym"></span></div></header><dl><div><dt>Kurs</dt><dd id="cprice"></dd></div><div><dt>Seneste 5 min.</dt><dd id="cch"></dd></div><div><dt>Alder</dt><dd id="cage"></dd></div><div><dt>Penge i puljen</dt><dd id="cliq"></dd></div></dl><a id="link" target="_blank" rel="noopener noreferrer">Se mønten på DexScreener</a></div><div id="coins"></div><p class="dim" style="margin:12px 0 0;text-align:center">Tryk på en mønt for at blive på den, og tryk igen for at slippe. Viser de seneste rigtige tjek. Grøn er sikkerhed, blå er købssignal.</p></section>
-<section class="stats"><div><b class="num" id="scanned">–</b><span class="dim">Set i dag</span></div><div><b class="num" id="passed">–</b><span class="dim">Godkendt</span></div><div><b class="num" id="blocked">–</b><span class="dim">Blokeret</span></div><div><b class="num" id="wl">–</b><span class="dim">Vundet/tabt</span></div></section>
-<section><h2>Derfor er der få mønter tilbage</h2><div id="funnel"></div></section>
-<div class="two"><section><h2>Åbne positioner</h2><div id="pos"></div></section><section><h2>Saldo</h2><svg id="curve" viewBox="0 0 360 170" role="img" aria-label="Saldo over tid"></svg></section></div>
-<section><h2>Log</h2><table id="log"></table></section>
-<section><h2>Dag for dag</h2><table id="days"></table></section>
-</main>
+<div class="top"><div><h1>v2 bot · papirpenge</h1><div id="eq" class="num">…</div></div><div><div id="delta" class="num"></div><div id="beat" class="dim">Henter data</div></div></div>
+<div id="thread">
+<details name="s" id="s1"><summary><h2>Finder</h2><span class="line" id="l1">–</span></summary><div class="body"><div id="funnel"></div></div></details>
+<details name="s" id="s2"><summary><h2>Tjekker <span id="who"></span></h2><span class="line" id="l2">–</span><div id="strip" aria-hidden="true"></div></summary><div class="body">
+ <div id="coins"></div><svg id="wheel" viewBox="20 18 320 290" role="group" aria-label="De 10 agenter"></svg><div id="agent" class="dim" style="min-height:40px">Grøn er sikkerhed, blå er købssignal. Tryk på en agent for at se, hvad den gør.</div>
+ <div id="coin" hidden><div class="coin"><img id="img" alt="" hidden><div><b id="cname"></b><span class="dim" id="csym"></span></div><a id="link" target="_blank" rel="noopener noreferrer">Se graf</a></div><dl style="margin-top:12px"><div><dt>Kurs</dt><dd id="cprice"></dd></div><div><dt>Seneste 5 min.</dt><dd id="cch"></dd></div><div><dt>Alder</dt><dd id="cage"></dd></div><div><dt>Penge i puljen</dt><dd id="cliq"></dd></div></dl></div>
+</div></details>
+<details name="s" id="s3"><summary><h2>Køber</h2><span class="line" id="l3">–</span></summary><div class="body"><div id="pos"></div></div></details>
+<details name="s" id="s4"><summary><h2>Resultat</h2><span class="line" id="l4">–</span></summary><div class="body"><svg id="curve" viewBox="0 0 360 150" role="img" aria-label="Saldo over tid"></svg><div><h3>Køb og salg</h3><table id="log"></table></div><div><h3>Dag for dag</h3><table id="days"></table></div></div></details>
+</div></main>
 <script>
 const SRC="https://raw.githubusercontent.com/frankroed28-svg/V2/data/data/dashboard.json";
-const NAMES={laas:"Lås",skjold:"Skjold",holdere:"Holdere",dev:"Dev",launch:"Launch",volumen:"Volumen",kol:"KOL Watch",hvaler:"Hvaler",momentum:"Momentum",radar:"Radar"},KEYS=Object.keys(NAMES);
+const A=[["laas","Lås","Er likviditeten låst? Ellers kan ejeren tømme puljen."],["skjold","Skjold","Leder efter honeypots, skjulte skatter og mønter, man ikke kan sælge igen."],["holdere","Holdere","Ser på, hvor meget de 10 største ejere sidder på."],["dev","Dev","Ser, om udvikleren stadig har mange mønter at sælge ud af."],["launch","Launch","Leder efter insidere, der købte sammen ved lanceringen."],["volumen","Volumen","Måler, om der handles 7 gange mere end normalt."],["kol","KOL Watch","Holder øje med ny omtale, nu som betalte boosts på DexScreener."],["hvaler","Hvaler","Leder efter 3 store købere inden for 2 minutter."],["momentum","Momentum","Ser, om kursen stiger, og om der er flere købere end sælgere."],["radar","Radar","Leder efter mønter, der er faldet 35 % og er på vej op igen."]];
 const $=id=>document.getElementById(id),NS="http://www.w3.org/2000/svg",CALM=matchMedia("(prefers-reduced-motion:reduce)").matches;
-const usd=x=>"$"+x.toLocaleString("da-DK",{minimumFractionDigits:2,maximumFractionDigits:2}),sign=x=>(x<0?"−":"+")+usd(Math.abs(x)),dec=x=>x.toFixed(2).replace(".",",");
+const usd=x=>"$"+x.toLocaleString("da-DK",{minimumFractionDigits:2,maximumFractionDigits:2}),sign=x=>(x<0?"−":"+")+usd(Math.abs(x)),dec=x=>x.toFixed(2).replace(".",","),n0=x=>(x??0).toLocaleString("da-DK"),tone=x=>x>0?"up":x<0?"down":"";
 const fmt=(t,o)=>new Date(t*1000).toLocaleString("da-DK",{...o,timeZone:"Europe/Copenhagen"}),time=t=>fmt(t,{hour:"2-digit",minute:"2-digit"}),date=t=>fmt(t,{day:"numeric",month:"short"});
 const S=(p,tag,a,text)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;p.append(e);return e};
 const E=(p,tag,c,text)=>{const e=document.createElement(tag);if(c)e.className=c;if(text!=null)e.textContent=text;p.append(e);return e};
-let D=null,pick=null,wake=null;
 const dex=m=>"https://dexscreener.com/solana/"+encodeURIComponent(m),price=p=>"$"+p.toLocaleString("da-DK",{maximumSignificantDigits:4,maximumFractionDigits:12});
-$("img").onerror=()=>$("img").hidden=true;
-function coin(m){$("coin").hidden=!m?.mint;if(!m?.mint)return;const i=$("img"),src=(m.img||"").startsWith("https://cdn.dexscreener.com/")?m.img:"";if(i.getAttribute("src")!==src){i.hidden=!src;src?i.src=src:i.removeAttribute("src")}
- $("cname").textContent=m.name||m.sym;$("csym").textContent=m.sym+" · fundet kl. "+(m.first?time(m.first):"–");$("cprice").textContent=price(m.price);$("cch").textContent=(m.ch5<0?"−":"+")+Math.abs(m.ch5).toLocaleString("da-DK",{maximumFractionDigits:1})+" %";$("cch").className=m.ch5>0?"up":m.ch5<0?"down":"";
- $("cage").textContent=m.age<120?m.age+" min.":Math.round(m.age/60)+" timer";$("cliq").textContent="$"+Math.round(m.liq).toLocaleString("da-DK");$("link").href=dex(m.mint)}
+let D=null,pick=null,wake=null,cur=null,sel=-1;
 // Møntnavne kommer udefra: altid textContent, aldrig innerHTML.
-function rows(id,list,empty){const t=$(id);t.replaceChildren();(list.length?list:[[empty]]).forEach(r=>{const tr=t.insertRow();r.forEach(c=>{const td=tr.insertCell();td.textContent=c?.v??c??"";if(c?.c!=null)td.className=c.c>0?"up":c.c<0?"down":""});if(r.length===1)tr.cells[0].style.cssText="text-align:left;white-space:normal"})}
-// ---- hjulet
-const W=$("wheel"),beam=S(W,"line",{id:"beam",x1:180,y1:106,x2:180,y2:70,stroke:"var(--dim)","stroke-width":3,"stroke-linecap":"round",opacity:0});
-const arcs=KEYS.map((k,i)=>{const a=(i*36-90)*Math.PI/180,x=180+120*Math.cos(a),y=152+112*Math.sin(a);S(W,"circle",{cx:x,cy:y,r:17,fill:"none",stroke:"var(--line)","stroke-width":5});
- const c=S(W,"circle",{class:"arc",cx:x,cy:y,r:17,fill:"none",stroke:i<5?"var(--up)":"var(--blue)","stroke-width":5,"stroke-dasharray":"0 107",transform:`rotate(-90 ${x} ${y})`,opacity:0});S(W,"text",{x,y:y+36},NAMES[k]);return c});
-const sym=S(W,"text",{x:180,y:152,style:"font-size:17px;font-weight:600"},""),score=S(W,"text",{x:180,y:180,style:"font-size:24px;font-weight:700"},"");
+function rows(id,list,empty){const t=$(id);t.replaceChildren();if(!list.length){E(t.insertRow(),"td","dim",empty).style.textAlign="left";return}list.forEach(r=>{const tr=t.insertRow();r.forEach(c=>{const d=tr.insertCell();d.textContent=c?.v??c??"";if(c?.c!=null)d.className=tone(c.c)})})}
+// ---- agenterne: samme tal i striben og i hjulet
+const bars=A.map((a,i)=>{const b=E(E($("strip"),"i"),"b");b.style.background=i<5?"var(--safe)":"var(--sig)";return b});
+const groups=[],arcs=A.map(([k,name],i)=>{const a=(i*36-90)*Math.PI/180,x=180+120*Math.cos(a),y=150+108*Math.sin(a),g=S($("wheel"),"g",{tabindex:0,role:"button","aria-label":name});groups.push(g);
+ S(g,"circle",{cx:x,cy:y+8,r:30,fill:"transparent"});S(g,"circle",{cx:x,cy:y,r:15,fill:"none",stroke:"var(--line)","stroke-width":5});
+ const c=S(g,"circle",{class:"arc",cx:x,cy:y,r:15,fill:"none",stroke:i<5?"var(--safe)":"var(--sig)","stroke-width":5,"stroke-dasharray":"0 95",transform:`rotate(-90 ${x} ${y})`,opacity:0});S(g,"text",{x,y:y+33},name);
+ g.onclick=()=>{sel=i;agent()};g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();sel=i;agent()}};return c});
+const sym=S($("wheel"),"text",{x:180,y:150,style:"font-size:17px;font-weight:600"},""),score=S($("wheel"),"text",{x:180,y:177,style:"font-size:23px;font-weight:700"},"");
+function agent(){groups.forEach((g,i)=>g.classList.toggle("sel",i===sel));if(sel<0)return;const v=cur?.agents[A[sel][0]];$("agent").textContent=`${A[sel][1]}: ${A[sel][2]} ${cur?(v==null?`${cur.sym} blev blokeret inden.`:`${cur.sym} får ${Math.round(v*100)} af 100.`):""}`}
+function arc(i,v){arcs[i].setAttribute("stroke-dasharray",`${v*94.2} 95`);arcs[i].setAttribute("opacity",v>0?1:0);bars[i].style.width=v*100+"%"}
 const wait=ms=>new Promise(r=>{const t=setTimeout(r,ms);wake=()=>{clearTimeout(t);r()}});
-function arc(i,v){const c=arcs[i];c.setAttribute("stroke-dasharray",`${v*106.8} 107`);c.setAttribute("opacity",v>0?1:0)}
+$("img").onerror=()=>$("img").hidden=true;
+function coin(m){$("coin").hidden=!m?.mint;if(!m?.mint)return;const i=$("img"),src=(m.img||"").startsWith("https://cdn.dexscreener.com/")?m.img:"";if((i.getAttribute("src")||"")!==src){i.hidden=!src;src?i.src=src:i.removeAttribute("src")}
+ $("cname").textContent=m.name||m.sym;$("csym").textContent="Fundet kl. "+(m.first?time(m.first):"–");$("cprice").textContent=price(m.price);$("cch").textContent=(m.ch5<0?"−":"+")+Math.abs(m.ch5).toLocaleString("da-DK",{maximumFractionDigits:1})+" %";$("cch").className=tone(m.ch5);
+ $("cage").textContent=m.age<120?m.age+" min.":Math.round(m.age/60)+" timer";$("cliq").textContent="$"+n0(Math.round(m.liq));$("link").href=dex(m.mint)}
+function verdict(m){if(m.veto)return"Blokeret: "+m.veto;if(m.bought)return"Købt";if(m.score>=D.need)return"Klar, men blev ikke købt";return`Score ${dec(m.score)}, kræver ${dec(D.need)}`}
+function chips(list,n){const box=$("coins"),x=box.scrollLeft;box.replaceChildren();list.forEach((c,i)=>{const b=E(box,"button",(i===n?"now ":"")+(c.bought?"yes":c.veto?"no":""),c.sym);b.setAttribute("aria-pressed",pick!=null&&pick===c.mint);b.onclick=()=>{pick=pick===c.mint?null:c.mint;wake?.()}});box.scrollLeft=x;
+ const b=box.children[n];if(pick==null&&b)box.scrollLeft=b.offsetLeft-box.offsetLeft-40}
 async function play(){let n=0;for(;;){const list=D?.looking||[];
- if(!list.length){sym.textContent="Leder";score.textContent="";$("verdict").textContent=D?"Ingen mønter at tjekke lige nu":"";KEYS.forEach((k,i)=>arc(i,0));$("coins").replaceChildren();coin();await wait(1500);continue}
- const held=pick==null?-1:list.findIndex(c=>c.mint===pick);if(held<0)pick=null;n=held<0?n%list.length:held;const m=list[n],now=pick;coin(m);$("coins").replaceChildren();
- list.forEach((c,i)=>{const b=E($("coins"),"button",(i===n?"on ":"")+(c.bought?"up":c.veto?"down":""),c.sym);b.setAttribute("aria-pressed",pick!=null&&pick===c.mint);b.onclick=()=>{pick=pick===c.mint?null:c.mint;wake?.()}});
- sym.textContent=m.sym;score.textContent="";$("verdict").className="";$("verdict").textContent="Tjekker …";KEYS.forEach((k,i)=>arc(i,0));
- beam.setAttribute("opacity",CALM?0:1);
- for(let i=0;i<KEYS.length;i++){const v=m.agents[KEYS[i]];if(v==null)break;beam.style.transform=`rotate(${i*36}deg)`;arc(i,v);if(!CALM)await wait(230);if(pick!==now)break}if(pick!==now){if(pick==null)n++;continue}
- beam.setAttribute("opacity",0);const v=$("verdict");
- if(m.veto){v.className="down";v.textContent="Blokeret: "+m.veto}else{score.textContent=dec(m.score);v.className=m.bought?"up":"";v.textContent=m.bought?"Købt":m.score>=D.need?"Klar, men blev ikke købt":`Sikker nok, men mangler købssignal (kræver ${dec(D.need)})`;if(!m.bought&&m.score<D.need&&Object.values(m.agents).slice(0,5).some(x=>x<.6))v.textContent=`For lav score (kræver ${dec(D.need)})`}
- await wait(pick!=null?30000:CALM?5000:3500);if(pick==null)n++}}
+ if(!list.length){cur=null;$("who").textContent="";$("l2").textContent=D?"Ingen mønter lige nu":"–";sym.textContent=score.textContent="";A.forEach((a,i)=>arc(i,0));$("coins").replaceChildren();coin();await wait(1500);continue}
+ const held=pick==null?-1:list.findIndex(c=>c.mint===pick);if(held<0)pick=null;n=held<0?n%list.length:held;const m=cur=list[n],was=pick;coin(m);chips(list,n);agent();
+ sym.textContent=m.sym;$("who").textContent=m.sym;score.textContent="";$("l2").textContent="Agenterne kigger …";A.forEach((a,i)=>arc(i,0));
+ for(let i=0;i<A.length;i++){const v=m.agents[A[i][0]];if(v==null)break;arc(i,v);if(!CALM)await wait(200);if(pick!==was)break}if(pick!==was){if(pick==null)n++;continue}
+ if(!m.veto)score.textContent=dec(m.score);$("l2").textContent=verdict(m);await wait(pick!=null?30000:CALM?5000:3500);if(pick==null)n++}}
 // ---- resten
-function curve(c,start){const s=$("curve");s.replaceChildren();const v=c.map(p=>p[1]),lo=Math.min(start,...v)*.97,hi=Math.max(start,...v)*1.03,t0=c[0][0],t1=Math.max(c.at(-1)[0],t0+60),X=t=>6+(t-t0)/(t1-t0)*348,Y=q=>140-(q-lo)/(hi-lo)*125;
- S(s,"line",{x1:6,x2:354,y1:Y(start),y2:Y(start),stroke:"var(--dim)","stroke-dasharray":"4 4"});S(s,"polyline",{points:c.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:"var(--blue)","stroke-width":2.5,"stroke-linejoin":"round"});
- S(s,"text",{x:6,y:162,style:"text-anchor:start"},date(t0)+" "+time(t0));S(s,"text",{x:354,y:162,style:"text-anchor:end"},time(c.at(-1)[0]))}
-function positions(d){const b=$("pos");b.replaceChildren();if(!d.pos.length)E(b,"div","dim","Ingen lige nu. Botten venter på et sikkert signal.");
- d.pos.forEach(x=>{const p=E(b,"div","p"),h=E(p,"header"),q=x.value+x.got-x.cost,ch=(x.price/x.entry-1)*100,at=c=>Math.max(0,Math.min(100,(c+d.stop)/(d.stop+d.tp)*100))+"%";const a=E(h,x.mint?"a":"span","",x.sym);if(x.mint){a.href=dex(x.mint);a.target="_blank";a.rel="noopener noreferrer"}E(h,"span","num "+(q>0?"up":"down"),sign(q));E(p,"div","dim",x.why+" · "+usd(x.cost));
- const t=E(p,"div","track");E(t,"u").style.left=at(0);E(t,"i").style.left=at(ch);const e=E(p,"div","ends dim");E(e,"span","",`Stop −${d.stop}%`);E(e,"span","num",`Kurs ${ch<0?"−":"+"}${Math.abs(ch).toFixed(0)}%`);E(e,"span","",`Gevinst +${d.tp}%`)})}
-function funnel(f){const b=$("funnel");b.replaceChildren();[["followed","Følges lige nu"],["young","10 min. til 24 timer gamle"],["funded","Mindst $15.000 i puljen"],["active","Mindst 50 handler på en time"],["safe","Godkendt af vagterne"]].forEach(([k,t])=>{const r=E(b,"div","f");E(r,"span","",t);E(r,"b","num",f?.[k]??"–");E(r,"i").style.width=(f?.followed?Math.sqrt((f[k]||0)/f.followed)*100:0)+"%"})}
-function beat(){if(!D)return;const s=Math.max(0,Math.round(Date.now()/1000-D.updated)),ago=s<90?s+" sek.":Math.round(s/60)<120?Math.round(s/60)+" min.":Math.round(s/3600)+" timer",L=$("live");
- L.className=s<480?"up ok":s<1200?"warn":"down";$("beat").textContent=(s<480?"Arbejder":s<1200?"Forsinket":"Ser ud til at være stoppet")+" · livstegn for "+ago+" siden"}
+function funnel(f){const b=$("funnel");b.replaceChildren();[["followed","Følges lige nu"],["young","10 min. til 24 timer gamle"],["funded","Mindst $15.000 i puljen"],["active","Mindst 50 handler på en time"],["safe","Godkendt af vagterne"]].forEach(([k,t])=>{const r=E(b,"div","f");E(r,"span","",t);E(r,"b","num",n0(f?.[k]));E(r,"i").style.width=(f?.followed?Math.sqrt((f[k]||0)/f.followed)*100:0)+"%"})}
+function curve(c,start){const s=$("curve");s.replaceChildren();const v=c.map(p=>p[1]),lo=Math.min(start,...v)*.97,hi=Math.max(start,...v)*1.03,t0=c[0][0],t1=Math.max(c.at(-1)[0],t0+60),X=t=>4+(t-t0)/(t1-t0)*352,Y=q=>122-(q-lo)/(hi-lo)*112;
+ S(s,"line",{x1:4,x2:356,y1:Y(start),y2:Y(start),stroke:"var(--dim)","stroke-dasharray":"4 4"});S(s,"polyline",{points:c.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:"var(--thread)","stroke-width":2.5,"stroke-linejoin":"round"});
+ S(s,"text",{x:4,y:144,style:"text-anchor:start"},date(t0)+" "+time(t0));S(s,"text",{x:356,y:144,style:"text-anchor:end"},time(c.at(-1)[0]))}
+function positions(d){const b=$("pos");b.replaceChildren();if(!d.pos.length)E(b,"div","dim",`Botten køber kun, når de 10 agenter samlet når ${dec(d.need)}. Så bruger den omkring halvdelen af pengene.`);let sum=0;
+ d.pos.forEach(x=>{const p=E(b,"div","p"),h=E(p,"header"),q=x.value+x.got-x.cost,ch=(x.price/x.entry-1)*100,at=c=>Math.max(0,Math.min(100,(c+d.stop)/(d.stop+d.tp)*100))+"%";sum+=q;const a=E(h,"a","",x.sym);a.href=dex(x.mint);a.target="_blank";a.rel="noopener noreferrer";E(h,"span","num "+tone(q),sign(q));E(p,"div","dim",`${x.why} · ${usd(x.cost)} kl. ${time(x.ts)}`);
+ const t=E(p,"div","track");E(t,"u").style.left=at(0);E(t,"i").style.left=at(ch);const e=E(p,"div","ends dim");E(e,"span","",`Stop −${d.stop} %`);E(e,"span","num",`Nu ${ch<0?"−":"+"}${Math.abs(ch).toFixed(0)} %`);E(e,"span","",`Mål +${d.tp} %`)});
+ $("l3").textContent=d.pos.length?`Ejer ${d.pos.map(x=>x.sym).join(" og ")} · ${sign(sum)}`:"Ejer ingen mønter lige nu"}
+function beat(){if(!D)return;const s=Math.max(0,Math.round(Date.now()/1000-D.updated)),ago=s<90?s+" sek.":s<7200?Math.round(s/60)+" min.":Math.round(s/3600)+" timer",b=$("beat"),ok=s<480;
+ b.textContent=(ok?"Arbejder":s<1200?"Forsinket":"Stoppet?")+" · "+ago+" siden";b.className="dim"+(ok?"":s<1200?" warn":" down");$("s2").classList.toggle("on",ok)}
 async function load(){try{const r=await fetch(SRC+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json();if(D&&d.updated<D.updated)return;const p=d.equity-d.start_usd,today=d.equity-d.day.from;D=d;
- $("eq").textContent=usd(d.equity);$("eq").className="big num "+(p>0?"up":p<0?"down":"");$("sub").textContent=`${sign(p)} siden start med ${usd(d.start_usd)} · runde ${d.round}`;
- for(const k of["scanned","passed","blocked"])$(k).textContent=d[k].toLocaleString("da-DK");$("wl").textContent=d.won+"/"+d.lost;
- positions(d);funnel(d.funnel);if(d.curve.length)curve(d.curve,d.start_usd);
- rows("log",d.log.map(x=>[time(x.ts),`${x.kind} ${x.sym}: ${x.text}`,x.usd==null?"":{v:sign(x.usd),c:x.usd}]),"Intet endnu");
+ $("eq").textContent=usd(d.equity);$("delta").textContent=sign(p);$("delta").className="num "+tone(p);
+ $("l1").textContent=`${n0(d.scanned)} set i dag · ${n0(d.funnel?.active)} værd at tjekke`;funnel(d.funnel);positions(d);
+ $("l4").textContent=`${d.won} vundet, ${d.lost} tabt · i dag ${sign(today)}`;if(d.curve.length)curve(d.curve,d.start_usd);
+ rows("log",d.log.filter(x=>x.kind!=="BLOK").map(x=>[time(x.ts),`${x.kind} ${x.sym}: ${x.text}`,x.usd==null?"":{v:sign(x.usd),c:x.usd}]),"Ingen handler endnu");
  rows("days",[["I dag",`${d.day.won} vundet, ${d.day.lost} tabt`,{v:sign(today),c:today}],...d.history.slice().reverse().map(n=>[n.label,`${n.won} vundet, ${n.lost} tabt`,{v:sign(n.to-n.from),c:n.to-n.from}])]);beat()
-}catch{if(!D)$("beat").textContent="Kan ikke hente data. Prøver igen om lidt."}}
+}catch(e){if(!D)$("beat").textContent="Kan ikke hente data"}}
 load();play();setInterval(load,30000);setInterval(beat,1000);
 </script></body></html>

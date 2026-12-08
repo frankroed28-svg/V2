@@ -245,7 +245,8 @@ class Bot:
     def log(self, kind, sym, text, usd=None):
         self.st["log"].insert(0, {"ts": round(now()), "kind": kind, "sym": sym, "text": text,
                                   "usd": None if usd is None else round(usd, 2)})
-        del self.st["log"][200:]
+        blocks = [x for x in self.st["log"] if x["kind"] == "BLOK"][40:]     # blokeringer må ikke skubbe handler ud
+        self.st["log"] = [x for x in self.st["log"] if x not in blocks][:200]
         print(datetime.now(CPH).strftime("%H:%M:%S"), kind, sym, text, "" if usd is None else f"{usd:+.2f}", flush=True)
 
     def error(self, where, e):
@@ -539,7 +540,7 @@ def save(st):
          "round": st["round"], "won": st["won"], "lost": st["lost"], "day": st["day"], "scanned": len(st["seen"]),
          "passed": len(st["passed"]), "blocked": len(st["blocked"])}
     (DATA / "dashboard.json").write_text(json.dumps({
-        **s, "looking": st["looking"], "funnel": st["funnel"], "need": CFG["consensus"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": st["log"][:40], "curve": st["curve"],
+        **s, "looking": st["looking"], "funnel": st["funnel"], "need": CFG["consensus"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": [x for x in st["log"] if x["kind"] != "BLOK"][:30], "curve": st["curve"],
         "errors": st["errors"], "history": st["history"], "grok": st["grok_calls"]}, ensure_ascii=False))
     clock = lambda ts: datetime.fromtimestamp(ts, CPH).strftime("%d/%m %H:%M")  # noqa: E731
     lines = [f"# v2: ${eq:.2f}", "", f"Runde {st['round']}, startede {clock(st['start'])} med ${CFG['start_usd']} papirpenge. "
