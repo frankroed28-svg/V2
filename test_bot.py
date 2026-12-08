@@ -57,6 +57,7 @@ def spike(w):
 def test_attention_plus_volume_buys_then_second_attention_sells(world):
     spike(world)
     st = world["bot"].st
+    assert st["looking"][0]["bought"] and len(st["looking"][0]["agents"]) == 10
     assert st["pos"][MINT]["setup"] == "kol" and st["pos"][MINT]["cost"] == pytest.approx(66)
     world["pair"], world["boost"] = pair(price=1.2), world["boost"] + 10
     world["bot"].last_disc = 0

@@ -388,7 +388,7 @@ class Bot:
                 self.ask_grok(m)
 
     def hunt(self, live):
-        st, t, looked = self.st, now(), 0
+        st, t, looked, seen = self.st, now(), 0, []
         pool = [m for m in live.values() if m["age"] and CFG["min_age_min"] <= m["age"] <= CFG["max_age_h"] * 60
                 and m["liq"] >= CFG["min_liq"] and m["buys60"] + m["sells60"] >= 50 and m["price"] > 0
                 and m["mint"] not in st["pos"] and t - st["cool"].get(m["mint"], 0) > 300 and -15 < m["ch5"] < 80]
@@ -402,6 +402,8 @@ class Bot:
             if f is None:
                 continue
             g, veto = guards(m, f)
+            view = {"sym": m["sym"], "agents": {k: round(v, 2) for k, v in g.items()}, "veto": veto[0] if veto else None}
+            seen.append(view)
             if veto:
                 st["passed"].pop(m["mint"], None)
                 if m["mint"] not in st["blocked"]:
@@ -414,11 +416,13 @@ class Bot:
                 self.ask_grok(m)
             h, (name, s, text) = hunters(m, g, self.attention(m["mint"], t - 300), self.load_trades(m))
             c = consensus(g, s)
-            view = {"sym": m["sym"], "score": round(c, 2), "agents": {k: round(v, 2) for k, v in {**g, **h}.items()}}
-            if not st["best"] or st["best"]["ts"] < t - 60 or c >= st["best"]["score"]:
-                st["best"] = {**view, "ts": t}
+            view.update(score=round(c, 2), agents={k: round(v, 2) for k, v in {**g, **h}.items()})
             if c >= CFG["consensus"] and len(st["pos"]) < CFG["max_positions"]:
                 self.buy(m, name, text, c)
+                view["bought"] = m["mint"] in st["pos"]
+        # Til siden: de mønter, der kom længst, og et par af de blokerede.
+        ok = sorted((v for v in seen if not v["veto"]), key=lambda v: v["score"], reverse=True)[:8]
+        st["looking"] = ok + [v for v in seen if v["veto"]][:12 - len(ok)]
 
     def book(self, label):
         """Skriv dagen (eller en tabt runde) i historikken."""
@@ -478,7 +482,7 @@ def new_day(equity):
 def new_state():
     return {"start": now(), "updated": now(), "cash": CFG["start_usd"], "pos": {}, "closed": [], "log": [],
             "curve": [[round(now()), CFG["start_usd"]]], "watch": {}, "seen": [], "boosts": {}, "attention": {},
-            "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "best": None, "ticks": 0, "disc": 0, "grok_calls": 0,
+            "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "looking": [], "ticks": 0, "disc": 0, "grok_calls": 0,
             "round": 1, "won": 0, "lost": 0, "day": new_day(CFG["start_usd"]), "history": []}
 
 
@@ -502,7 +506,7 @@ def save(st):
          "round": st["round"], "won": st["won"], "lost": st["lost"], "day": st["day"], "scanned": len(st["seen"]),
          "passed": len(st["passed"]), "blocked": len(st["blocked"])}
     (DATA / "dashboard.json").write_text(json.dumps({
-        **s, "best": st["best"], "pos": list(st["pos"].values()), "log": st["log"][:40], "curve": st["curve"],
+        **s, "looking": st["looking"], "need": CFG["consensus"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": list(st["pos"].values()), "log": st["log"][:40], "curve": st["curve"],
         "errors": st["errors"], "history": st["history"], "grok": st["grok_calls"]}, ensure_ascii=False))
     clock = lambda ts: datetime.fromtimestamp(ts, CPH).strftime("%d/%m %H:%M")  # noqa: E731
     lines = [f"# v2: ${eq:.2f}", "", f"Runde {st['round']}, startede {clock(st['start'])} med ${CFG['start_usd']} papirpenge. "

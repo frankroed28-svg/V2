@@ -44,7 +44,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          exec python bot.py run --seconds 20400 --commit
+          exec python bot.py run --seconds 150 --commit
       - name: Start næste kørsel
         env:
           GH_TOKEN: ${{ github.token }}

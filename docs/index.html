@@ -4,62 +4,84 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>v2 bot</title>
 <style>
-:root{--bg:#f3f5f9;--card:#fff;--ink:#141a26;--dim:#647086;--line:#dde2ec;--blue:#2457d6;--up:#12803f;--down:#c22a3e}
-@media(prefers-color-scheme:dark){:root{--bg:#0e121a;--card:#171d28;--ink:#eaeef6;--dim:#96a2b8;--line:#2a3343;--blue:#7ea2ff;--up:#4cc77c;--down:#ff7484}}
+:root{--bg:#f3f5f9;--card:#fff;--ink:#141a26;--dim:#5d687d;--line:#dde2ec;--blue:#2457d6;--up:#12803f;--down:#c22a3e;--warn:#a35c00}
+@media(prefers-color-scheme:dark){:root{--bg:#0e121a;--card:#171d28;--ink:#eaeef6;--dim:#96a2b8;--line:#2a3343;--blue:#7ea2ff;--up:#4cc77c;--down:#ff7484;--warn:#f0b050}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:860px;margin:auto;padding:16px;display:grid;gap:12px}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
 h1{font-size:17px;margin:0}h2{font-size:15px;margin:0 0 10px}.dim{color:var(--dim);font-size:14px}
 .num,td:last-child{font-variant-numeric:tabular-nums}.big{font-size:44px;font-weight:700;line-height:1.15}
-.up{color:var(--up)}.down{color:var(--down)}
+.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
+#live{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;font-weight:600}
+#dot{width:11px;height:11px;border-radius:50%;background:currentColor;flex:none}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stats b{display:block;font-size:21px}
 .two{display:grid;gap:12px}@media(min-width:720px){.two{grid-template-columns:1fr 1fr}}
-svg{display:block;width:100%}svg text{fill:var(--ink);font:13px system-ui,sans-serif;text-anchor:middle}
+svg{display:block;width:100%;max-width:440px;margin:auto}svg text{fill:var(--ink);font:13px system-ui,sans-serif;text-anchor:middle}
+.arc{transition:stroke-dasharray .35s}#beam{transition:transform .25s;transform-origin:180px 156px}
+#verdict{text-align:center;font-weight:600;min-height:48px;margin:4px 0 8px}
+#coins{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#coins span{border:1.5px solid var(--line);border-radius:8px;padding:3px 9px;font-size:14px}#coins .on{border-color:var(--ink);font-weight:600}
+.p+.p{margin-top:18px}.p header{display:flex;justify-content:space-between;font-weight:600}
+.track{position:relative;height:8px;border-radius:4px;background:var(--line);margin:12px 0 6px}
+.track i{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;margin-left:-8px;background:var(--ink);border:3px solid var(--card)}
+.track u{position:absolute;top:-3px;width:2px;height:14px;background:var(--dim)}
+.ends{display:flex;justify-content:space-between}
 table{width:100%;border-collapse:collapse}td{padding:8px 8px 8px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 td:last-child{text-align:right;padding-right:0;white-space:nowrap}tr:first-child td{border-top:0}#log td:first-child{white-space:nowrap;color:var(--dim)}#log td:nth-child(2){width:100%}
+@media(prefers-reduced-motion:no-preference){.ok #dot{animation:b 1.6s infinite}@keyframes b{50%{opacity:.25}}}
+@media(prefers-reduced-motion:reduce){.arc,#beam{transition:none}}
 </style>
 </head>
 <body><main>
-<section><h1>v2 bot · papirpenge</h1><div class="big num" id="eq">…</div><div id="sub" class="dim">Henter data</div></section>
+<section><h1>v2 bot · papirpenge</h1><div class="big num" id="eq">…</div><div id="sub" class="dim"></div><div id="live"><span id="dot"></span><span id="beat">Henter data</span></div></section>
+<section><h2>Agenterne arbejder</h2><svg id="wheel" viewBox="0 0 360 322" role="img" aria-label="De 10 agenters score for den viste mønt"></svg><div id="verdict"></div><div id="coins"></div><p class="dim" style="margin:12px 0 0;text-align:center">Afspiller de seneste rigtige tjek. Grøn er sikkerhed, blå er købssignal.</p></section>
 <section class="stats"><div><b class="num" id="scanned">–</b><span class="dim">Set i dag</span></div><div><b class="num" id="passed">–</b><span class="dim">Godkendt</span></div><div><b class="num" id="blocked">–</b><span class="dim">Blokeret</span></div><div><b class="num" id="wl">–</b><span class="dim">Vundet/tabt</span></div></section>
-<div class="two">
-<section><h2>Agenternes bedste bud</h2><svg id="wheel" viewBox="0 0 360 320" role="img" aria-label="De 10 agenters score"></svg></section>
-<section><h2>Saldo</h2><svg id="curve" viewBox="0 0 360 170" role="img" aria-label="Saldo over tid"></svg><h2 style="margin-top:16px">Åbne positioner</h2><table id="pos"></table></section>
-</div>
+<div class="two"><section><h2>Åbne positioner</h2><div id="pos"></div></section><section><h2>Saldo</h2><svg id="curve" viewBox="0 0 360 170" role="img" aria-label="Saldo over tid"></svg></section></div>
 <section><h2>Log</h2><table id="log"></table></section>
 <section><h2>Dag for dag</h2><table id="days"></table></section>
 </main>
 <script>
 const SRC="https://raw.githubusercontent.com/frankroed28-svg/V2/data/data/dashboard.json";
-const NAMES={laas:"Lås",skjold:"Skjold",holdere:"Holdere",dev:"Dev",launch:"Launch",volumen:"Volumen",kol:"KOL Watch",hvaler:"Hvaler",momentum:"Momentum",radar:"Radar"};
-const $=id=>document.getElementById(id),NS="http://www.w3.org/2000/svg";
-const usd=x=>"$"+x.toLocaleString("da-DK",{minimumFractionDigits:2,maximumFractionDigits:2});
-const sign=x=>(x<0?"−":"+")+usd(Math.abs(x));
-const time=t=>new Date(t*1000).toLocaleTimeString("da-DK",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Copenhagen"});
-const date=t=>new Date(t*1000).toLocaleDateString("da-DK",{day:"numeric",month:"short",timeZone:"Europe/Copenhagen"});
+const NAMES={laas:"Lås",skjold:"Skjold",holdere:"Holdere",dev:"Dev",launch:"Launch",volumen:"Volumen",kol:"KOL Watch",hvaler:"Hvaler",momentum:"Momentum",radar:"Radar"},KEYS=Object.keys(NAMES);
+const $=id=>document.getElementById(id),NS="http://www.w3.org/2000/svg",CALM=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const usd=x=>"$"+x.toLocaleString("da-DK",{minimumFractionDigits:2,maximumFractionDigits:2}),sign=x=>(x<0?"−":"+")+usd(Math.abs(x)),dec=x=>x.toFixed(2).replace(".",",");
+const fmt=(t,o)=>new Date(t*1000).toLocaleString("da-DK",{...o,timeZone:"Europe/Copenhagen"}),time=t=>fmt(t,{hour:"2-digit",minute:"2-digit"}),date=t=>fmt(t,{day:"numeric",month:"short"});
 const S=(p,tag,a,text)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;p.append(e);return e};
+const E=(p,tag,c,text)=>{const e=document.createElement(tag);if(c)e.className=c;if(text!=null)e.textContent=text;p.append(e);return e};
+let D=null;
 // Møntnavne kommer udefra: altid textContent, aldrig innerHTML.
-function rows(id,list,empty){const t=$(id);t.replaceChildren();(list.length?list:[[empty]]).forEach(r=>{const tr=t.insertRow();r.forEach(c=>{const td=tr.insertCell();td.textContent=c?.v??c??"";if(c?.c!=null)td.className=c.c>=0?"up":"down"});if(r.length===1)tr.cells[0].style.textAlign="left",tr.cells[0].style.whiteSpace="normal"})}
-function wheel(b){const s=$("wheel");s.replaceChildren();Object.keys(NAMES).forEach((k,i)=>{const a=(i*36-90)*Math.PI/180,x=180+120*Math.cos(a),y=152+112*Math.sin(a),v=b?.agents[k]??0;
- S(s,"circle",{cx:x,cy:y,r:17,fill:"none",stroke:"var(--line)","stroke-width":5});
- if(v>0)S(s,"circle",{cx:x,cy:y,r:17,fill:"none",stroke:i<5?"var(--up)":"var(--blue)","stroke-width":5,"stroke-dasharray":`${v*106.8} 107`,transform:`rotate(-90 ${x} ${y})`});
- S(s,"text",{x,y:y+36},NAMES[k])});
- S(s,"text",{x:180,y:140,style:"font-size:17px;font-weight:600"},b?b.sym:"Leder");
- if(b){S(s,"text",{x:180,y:172,style:"font-size:28px;font-weight:700"},b.score.toFixed(2).replace(".",","))}}
-function curve(c,start){const s=$("curve");s.replaceChildren();const v=c.map(p=>p[1]),lo=Math.min(start,...v)*.97,hi=Math.max(start,...v)*1.03,t0=c[0][0],t1=Math.max(c.at(-1)[0],t0+60);
- const X=t=>6+(t-t0)/(t1-t0)*348,Y=q=>140-(q-lo)/(hi-lo)*125;
- S(s,"line",{x1:6,x2:354,y1:Y(start),y2:Y(start),stroke:"var(--dim)","stroke-dasharray":"4 4"});
- S(s,"polyline",{points:c.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:"var(--blue)","stroke-width":2.5,"stroke-linejoin":"round"});
+function rows(id,list,empty){const t=$(id);t.replaceChildren();(list.length?list:[[empty]]).forEach(r=>{const tr=t.insertRow();r.forEach(c=>{const td=tr.insertCell();td.textContent=c?.v??c??"";if(c?.c!=null)td.className=c.c>0?"up":c.c<0?"down":""});if(r.length===1)tr.cells[0].style.cssText="text-align:left;white-space:normal"})}
+// ---- hjulet
+const W=$("wheel"),beam=S(W,"line",{id:"beam",x1:180,y1:106,x2:180,y2:70,stroke:"var(--dim)","stroke-width":3,"stroke-linecap":"round",opacity:0});
+const arcs=KEYS.map((k,i)=>{const a=(i*36-90)*Math.PI/180,x=180+120*Math.cos(a),y=152+112*Math.sin(a);S(W,"circle",{cx:x,cy:y,r:17,fill:"none",stroke:"var(--line)","stroke-width":5});
+ const c=S(W,"circle",{class:"arc",cx:x,cy:y,r:17,fill:"none",stroke:i<5?"var(--up)":"var(--blue)","stroke-width":5,"stroke-dasharray":"0 107",transform:`rotate(-90 ${x} ${y})`,opacity:0});S(W,"text",{x,y:y+36},NAMES[k]);return c});
+const sym=S(W,"text",{x:180,y:152,style:"font-size:17px;font-weight:600"},""),score=S(W,"text",{x:180,y:180,style:"font-size:24px;font-weight:700"},"");
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function arc(i,v){const c=arcs[i];c.setAttribute("stroke-dasharray",`${v*106.8} 107`);c.setAttribute("opacity",v>0?1:0)}
+async function play(){let n=0;for(;;){const list=D?.looking||[];
+ if(!list.length){sym.textContent="Leder";score.textContent="";$("verdict").textContent=D?"Ingen mønter at tjekke lige nu":"";KEYS.forEach((k,i)=>arc(i,0));$("coins").replaceChildren();await wait(1500);continue}
+ n%=list.length;const m=list[n];$("coins").replaceChildren();list.forEach((c,i)=>E($("coins"),"span",(i===n?"on ":"")+(c.bought?"up":c.veto?"down":""),c.sym));
+ sym.textContent=m.sym;score.textContent="";$("verdict").className="";$("verdict").textContent="Tjekker …";KEYS.forEach((k,i)=>arc(i,0));
+ beam.setAttribute("opacity",CALM?0:1);
+ for(let i=0;i<KEYS.length;i++){const v=m.agents[KEYS[i]];if(v==null)break;beam.style.transform=`rotate(${i*36}deg)`;arc(i,v);if(!CALM)await wait(230)}
+ beam.setAttribute("opacity",0);const v=$("verdict");
+ if(m.veto){v.className="down";v.textContent="Blokeret: "+m.veto}else{score.textContent=dec(m.score);v.className=m.bought?"up":"";v.textContent=m.bought?"Købt":m.score>=D.need?"Klar, men blev ikke købt":`Sikker nok, men mangler købssignal (kræver ${dec(D.need)})`;if(!m.bought&&m.score<D.need&&Object.values(m.agents).slice(0,5).some(x=>x<.6))v.textContent=`For lav score (kræver ${dec(D.need)})`}
+ n++;await wait(CALM?5000:2300)}}
+// ---- resten
+function curve(c,start){const s=$("curve");s.replaceChildren();const v=c.map(p=>p[1]),lo=Math.min(start,...v)*.97,hi=Math.max(start,...v)*1.03,t0=c[0][0],t1=Math.max(c.at(-1)[0],t0+60),X=t=>6+(t-t0)/(t1-t0)*348,Y=q=>140-(q-lo)/(hi-lo)*125;
+ S(s,"line",{x1:6,x2:354,y1:Y(start),y2:Y(start),stroke:"var(--dim)","stroke-dasharray":"4 4"});S(s,"polyline",{points:c.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:"var(--blue)","stroke-width":2.5,"stroke-linejoin":"round"});
  S(s,"text",{x:6,y:162,style:"text-anchor:start"},date(t0)+" "+time(t0));S(s,"text",{x:354,y:162,style:"text-anchor:end"},time(c.at(-1)[0]))}
-async function load(){try{const r=await fetch(SRC+"?t="+Date.now());if(!r.ok)throw 0;const d=await r.json(),p=d.equity-d.start_usd,old=Date.now()/1000-d.updated>1800;
- $("eq").textContent=usd(d.equity);$("eq").className="big num "+(p>0?"up":p<0?"down":"");
- $("sub").textContent=`${sign(p)} fra ${usd(d.start_usd)} · ${old?"ser ud til at være stoppet":"kører"} · runde ${d.round} · opdateret ${time(d.updated)}`;
+function positions(d){const b=$("pos");b.replaceChildren();if(!d.pos.length)E(b,"div","dim","Ingen lige nu. Botten venter på et sikkert signal.");
+ d.pos.forEach(x=>{const p=E(b,"div","p"),h=E(p,"header"),q=x.value+x.got-x.cost,ch=(x.price/x.entry-1)*100,at=c=>Math.max(0,Math.min(100,(c+d.stop)/(d.stop+d.tp)*100))+"%";E(h,"span","",x.sym);E(h,"span","num "+(q>0?"up":"down"),sign(q));E(p,"div","dim",x.why+" · "+usd(x.cost));
+ const t=E(p,"div","track");E(t,"u").style.left=at(0);E(t,"i").style.left=at(ch);const e=E(p,"div","ends dim");E(e,"span","",`Stop −${d.stop}%`);E(e,"span","num",`Kurs ${ch<0?"−":"+"}${Math.abs(ch).toFixed(0)}%`);E(e,"span","",`Gevinst +${d.tp}%`)})}
+function beat(){if(!D)return;const s=Math.max(0,Math.round(Date.now()/1000-D.updated)),ago=s<90?s+" sek.":Math.round(s/60)<120?Math.round(s/60)+" min.":Math.round(s/3600)+" timer",L=$("live");
+ L.className=s<480?"up ok":s<1200?"warn":"down";$("beat").textContent=(s<480?"Arbejder":s<1200?"Forsinket":"Ser ud til at være stoppet")+" · livstegn for "+ago+" siden"}
+async function load(){try{const r=await fetch(SRC+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json();if(D&&d.updated<D.updated)return;const p=d.equity-d.start_usd,today=d.equity-d.day.from;D=d;
+ $("eq").textContent=usd(d.equity);$("eq").className="big num "+(p>0?"up":p<0?"down":"");$("sub").textContent=`${sign(p)} siden start med ${usd(d.start_usd)} · runde ${d.round}`;
  for(const k of["scanned","passed","blocked"])$(k).textContent=d[k].toLocaleString("da-DK");$("wl").textContent=d.won+"/"+d.lost;
- wheel(d.best);if(d.curve.length)curve(d.curve,d.start_usd);
- rows("pos",d.pos.map(x=>{const q=x.value+x.got-x.cost;return[x.sym,x.why,{v:sign(q),c:q}]}),"Ingen lige nu");
- rows("log",d.log.map(x=>[time(x.ts),`${x.kind} ${x.sym}: ${x.text}`,x.usd==null?"":{v:sign(x.usd),c:x.usd}]),"Ingen handler endnu");
- const today=d.equity-d.day.from;
- rows("days",[["I dag",`${d.day.won} vundet, ${d.day.lost} tabt`,{v:sign(today),c:today}],...d.history.slice().reverse().map(n=>[n.label,`${n.won} vundet, ${n.lost} tabt`,{v:sign(n.to-n.from),c:n.to-n.from}])]);
-}catch{$("sub").textContent="Kan ikke hente data lige nu. Prøver igen om et minut."}}
-wheel();load();setInterval(load,60000);
+ positions(d);if(d.curve.length)curve(d.curve,d.start_usd);
+ rows("log",d.log.map(x=>[time(x.ts),`${x.kind} ${x.sym}: ${x.text}`,x.usd==null?"":{v:sign(x.usd),c:x.usd}]),"Intet endnu");
+ rows("days",[["I dag",`${d.day.won} vundet, ${d.day.lost} tabt`,{v:sign(today),c:today}],...d.history.slice().reverse().map(n=>[n.label,`${n.won} vundet, ${n.lost} tabt`,{v:sign(n.to-n.from),c:n.to-n.from}])]);beat()
+}catch{if(!D)$("beat").textContent="Kan ikke hente data. Prøver igen om lidt."}}
+load();play();setInterval(load,30000);setInterval(beat,1000);
 </script></body></html>

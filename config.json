@@ -19,7 +19,7 @@
   "network_fee_usd": 0.15,
   "watch_max": 300,
   "tick_sec": 20,
-  "commit_every_sec": 600,
+  "commit_every_sec": 60,
   "grok_model": "grok-4.7",
   "grok_max_calls": 60
 }
