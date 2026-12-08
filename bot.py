@@ -396,7 +396,8 @@ class Bot:
             self.log("DELSALG", p["sym"], why)
             return
         pnl = p["got"] - p["cost"]
-        self.st["closed"].append({"ts": round(now()), "sym": p["sym"], "mint": mint, "setup": p["setup"], "score": p["score"],
+        self.st["closed"].append({"ts": round(now()), "sym": p["sym"], "mint": mint, "setup": p["setup"], "score": p["score"], "buy": p["why"], "entry": p["entry"],
+                                  "exit": m["price"] if m else 0,
                                   "cost": round(p["cost"], 2), "pnl": round(pnl, 2), "why": why,
                                   "min": round((now() - p["ts"]) / 60, 1)})
         del self.st["closed"][:-200]
@@ -573,7 +574,7 @@ def save(st):
          "passed": len(st["passed"]), "blocked": len(st["blocked"])}
     (DATA / "dashboard.json").write_text(json.dumps({
         **s, "looking": st["looking"], "funnel": st["funnel"], "need": need(), "min_liq": CFG["min_liq"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"],
-        "trail": CFG["trail_pct"], "hold": CFG["max_hold_min"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": [x for x in st["log"] if x["kind"] != "BLOK"][:30], "curve": st["curve"],
+        "trail": CFG["trail_pct"], "hold": CFG["max_hold_min"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "closed": st["closed"][:-51:-1], "curve": st["curve"],
         "errors": st["errors"], "history": st["history"], "grok": st["grok_calls"]}, ensure_ascii=False))
     clock = lambda ts: datetime.fromtimestamp(ts, CPH).strftime("%d/%m %H:%M")  # noqa: E731
     lines = [f"# v2: ${eq:.2f}", "", f"Runde {st['round']}, startede {clock(st['start'])} med ${CFG['start_usd']} papirpenge. "

@@ -13,11 +13,12 @@ main{max-width:520px;margin:auto;padding:20px 16px 32px}
 #eq{font-size:38px;font-weight:700;line-height:1.1}.top>div:last-child{text-align:right}#delta{font-weight:600}
 /* den røde tråd */
 #thread{position:relative}#thread:before{content:"";position:absolute;left:11px;top:-8px;bottom:34px;width:2px;background:var(--thread)}
-details{position:relative;padding-left:36px}
-details:before{content:"";position:absolute;left:3px;top:15px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid var(--thread)}
-details[open]:before,details.on:before{background:var(--thread)}
-summary{list-style:none;cursor:pointer;padding:12px 24px 12px 0;position:relative;min-height:68px}summary::-webkit-details-marker{display:none}
+.s{position:relative;padding-left:36px}
+.s:before{content:"";position:absolute;left:3px;top:15px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid var(--thread)}
+.s[open]:before,.s.on:before{background:var(--thread)}
+summary{list-style:none;cursor:pointer;padding:12px 24px 12px 0;position:relative}.s>summary{min-height:68px}summary::-webkit-details-marker{display:none}
 summary:after{content:"";position:absolute;right:4px;top:21px;width:10px;height:10px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]>summary:after{transform:rotate(225deg);top:25px}
+.d{border-top:1px solid var(--line)}.d>summary{display:flex;justify-content:space-between;gap:12px;padding:11px 28px 11px 0;font-size:15px}.d>summary:after{top:14px}.d[open]>summary:after{top:19px}.d>summary span:first-child{overflow-wrap:anywhere}.d>summary b{white-space:nowrap;font-variant-numeric:tabular-nums}.d .plan{margin:0 0 10px}.d .plan li{border:0;padding:5px 0}
 summary:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--sig);outline-offset:2px;border-radius:6px}
 h2{font-size:17px;margin:0;display:inline}.line{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim);font-size:15px}
 .body{padding:4px 0 20px}.body>*+*{margin-top:14px}
@@ -29,22 +30,22 @@ svg{display:block;width:100%}svg text{fill:var(--ink);font:13px system-ui,sans-s
 a{color:var(--sig)}dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:0}dt{color:var(--dim);font-size:14px}dd{margin:0;font-weight:600}
 .f{display:grid;grid-template-columns:1fr auto;gap:2px 8px}.f+.f{margin-top:8px}.f i{grid-column:1/-1;height:5px;border-radius:3px;background:var(--thread);min-width:3px}
 .p+.p{margin-top:24px}.plan{list-style:none;margin:12px 0 0;padding:0;font-size:15px}.plan li{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:8px 0;border-top:1px solid var(--line)}.plan b{font-variant-numeric:tabular-nums;text-align:right}.plan span.dim{grid-column:1/-1}.p header,.ends{display:flex;justify-content:space-between}.p header{font-weight:600}
-.track{position:relative;height:6px;border-radius:3px;background:var(--line);margin:12px 0 8px}.track i{position:absolute;top:-4px;width:14px;height:14px;border-radius:50%;margin-left:-7px;background:var(--thread)}.track u{position:absolute;top:-3px;width:2px;height:12px;background:var(--dim)}
-table{width:100%;border-collapse:collapse;font-size:15px}td{padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}td:last-child{text-align:right;padding-right:0;white-space:nowrap}#log td:first-child,#days td:first-child{min-width:64px}#log td:nth-child(2){width:100%}#wheel g{outline:none}#wheel g:focus-visible text{text-decoration:underline}h3{font-size:15px;margin:0 0 4px}
-@media(prefers-reduced-motion:no-preference){details.on:before{animation:b 1.6s infinite}@keyframes b{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--thread) 30%,transparent)}}}
+.track{position:relative;height:6px;border-radius:3px;background:var(--line);margin:12px 0 8px}.ends{margin-bottom:8px}.track i{position:absolute;top:-4px;width:14px;height:14px;border-radius:50%;margin-left:-7px;background:var(--thread)}.track u{position:absolute;top:-3px;width:2px;height:12px;background:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}td:last-child{text-align:right;padding-right:0;white-space:nowrap}#wheel g{outline:none}#wheel g:focus-visible text{text-decoration:underline}h3{font-size:15px;margin:0 0 4px}
+@media(prefers-reduced-motion:no-preference){.s.on:before{animation:b 1.6s infinite}@keyframes b{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--thread) 30%,transparent)}}}
 @media(prefers-reduced-motion:reduce){.arc,#strip b{transition:none}}
 </style>
 </head>
 <body><main>
 <div class="top"><div><h1>v2 bot · papirpenge</h1><div id="eq" class="num">…</div></div><div><div id="delta" class="num"></div><div id="beat" class="dim">Henter data</div></div></div>
 <div id="thread">
-<details name="s" id="s1"><summary><h2>Finder</h2><span class="line" id="l1">–</span></summary><div class="body"><div id="funnel"></div></div></details>
-<details name="s" id="s2"><summary><h2>Tjekker <span id="who"></span></h2><span class="line" id="l2">–</span><div id="strip" aria-hidden="true"></div></summary><div class="body">
+<details class="s" name="s" id="s1"><summary><h2>Finder</h2><span class="line" id="l1">–</span></summary><div class="body"><div id="funnel"></div></div></details>
+<details class="s" name="s" id="s2"><summary><h2>Tjekker <span id="who"></span></h2><span class="line" id="l2">–</span><div id="strip" aria-hidden="true"></div></summary><div class="body">
  <div id="coins"></div><svg id="wheel" viewBox="20 18 320 290" role="group" aria-label="De 10 agenter"></svg><div id="agent" class="dim" style="min-height:40px">Grøn er sikkerhed, blå er købssignal. Tryk på en agent for at se, hvad den gør.</div>
  <div id="coin" hidden><div class="coin"><img id="img" alt="" hidden><div><b id="cname"></b><span class="dim" id="csym"></span></div><a id="link" target="_blank" rel="noopener noreferrer">Se graf</a></div><dl style="margin-top:12px"><div><dt>Kurs</dt><dd id="cprice"></dd></div><div><dt>Seneste 5 min.</dt><dd id="cch"></dd></div><div><dt>Alder</dt><dd id="cage"></dd></div><div><dt>Penge i puljen</dt><dd id="cliq"></dd></div></dl></div>
 </div></details>
-<details name="s" id="s3"><summary><h2>Køber</h2><span class="line" id="l3">–</span></summary><div class="body"><div id="pos"></div></div></details>
-<details name="s" id="s4"><summary><h2>Resultat</h2><span class="line" id="l4">–</span></summary><div class="body"><svg id="curve" viewBox="0 0 360 150" role="img" aria-label="Saldo over tid"></svg><div><h3>Køb og salg</h3><table id="log"></table></div><div><h3>Dag for dag</h3><table id="days"></table></div></div></details>
+<details class="s" name="s" id="s3"><summary><h2>Køber</h2><span class="line" id="l3">–</span></summary><div class="body"><div id="pos"></div></div></details>
+<details class="s" name="s" id="s4"><summary><h2>Resultat</h2><span class="line" id="l4">–</span></summary><div class="body"><svg id="curve" viewBox="0 0 360 150" role="img" aria-label="Saldo over tid"></svg><div><h3>Handler</h3><div id="trades"></div></div><div><h3>Dag for dag</h3><table id="days"></table></div></div></details>
 </div></main>
 <script>
 const SRC="https://raw.githubusercontent.com/frankroed28-svg/V2/data/data/dashboard.json";
@@ -86,14 +87,20 @@ function funnel(f){const b=$("funnel");b.replaceChildren();[["followed","Følges
 function curve(c,start){const s=$("curve");s.replaceChildren();const v=c.map(p=>p[1]),lo=Math.min(start,...v)*.97,hi=Math.max(start,...v)*1.03,t0=c[0][0],t1=Math.max(c.at(-1)[0],t0+60),X=t=>4+(t-t0)/(t1-t0)*352,Y=q=>122-(q-lo)/(hi-lo)*112;
  S(s,"line",{x1:4,x2:356,y1:Y(start),y2:Y(start),stroke:"var(--dim)","stroke-dasharray":"4 4"});S(s,"polyline",{points:c.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:"var(--thread)","stroke-width":2.5,"stroke-linejoin":"round"});
  S(s,"text",{x:4,y:144,style:"text-anchor:start"},date(t0)+" "+time(t0));S(s,"text",{x:356,y:144,style:"text-anchor:end"},time(c.at(-1)[0]))}
-function plan(box,x,d){if(!d.hold)return;const u=E(box,"ul","plan"),at=k=>x.entry*(1+k/100),trail=x.peak>=at(15),low=trail?Math.max(x.peak*(1-d.trail/100),at(-d.stop)):at(-d.stop),res=x.got+x.value*low/x.price-x.cost,
- row=(a,b,c)=>{const l=E(u,"li");E(l,"span","",a);E(l,"b","",b);E(l,"span","dim",c)};
- row("Købt til",price(x.entry),`Score ${dec(x.score)}. Grund: ${x.why}.`);
- row(trail?"Sælg alt ved (følger med op)":"Stop, sælg alt ved",price(low),`Giver ca. ${sign(res)} i alt, men kursen kan falde længere, før botten når at sælge.`);
- row(x.tp?"Halvdelen er solgt":"Sælg halvdelen ved",x.tp?usd(x.got):price(at(d.tp)),x.tp?"Resten kører videre med stoppet ovenfor.":`Det er +${d.tp} %. Resten kører videre.`);
- if(!trail)row("Stoppet følger med op fra",price(at(15)),`Fra +15 % sælges alt, hvis kursen falder ${d.trail} % fra toppen.`);
- row("Nødudgang, pulje under","$"+n0(Math.round(x.liq*.7)),"Så er nogen ved at trække pengene ud.");
- row("Sælg senest kl.",time(x.ts+d.hold*60),"Eller før, hvis der kommer ny omtale, og kursen er mindst 5 % oppe.")}
+const opened=new Set;let all=false;
+function drop(box,key,left,right,cls){const x=E(box,"details","d"),s=E(x,"summary");E(s,"span","",left);if(right)E(s,"b",cls,right);x.open=opened.has(key);x.ontoggle=()=>x.open?opened.add(key):opened.delete(key);return E(x,"ul","plan")}
+const row=(u,a,b,c)=>{const l=E(u,"li");E(l,"span","",a);E(l,"b","",b);if(c)E(l,"span","dim",c)};
+function trades(d){const b=$("trades"),list=d.closed||[];b.replaceChildren();if(!list.length)E(b,"div","dim","Ingen handler endnu");
+ (all?list:list.slice(0,5)).forEach(x=>{const u=drop(b,x.mint+x.ts,`${x.sym} · ${date(x.ts)} ${time(x.ts)}`,sign(x.pnl),tone(x.pnl));row(u,"Købt for",usd(x.cost),x.buy&&`Score ${dec(x.score)}. Grund: ${x.buy}.`);row(u,"Solgt for",usd(x.cost+x.pnl),`Grund: ${x.why}.`);if(x.entry)row(u,"Kurs ved køb",price(x.entry));if(x.exit)row(u,"Kurs ved salg",price(x.exit));row(u,"Ejet i",Math.round(x.min)+" min.");
+  const a=E(E(u,"li"),"a","","Se graf");a.href=dex(x.mint);a.target="_blank";a.rel="noopener noreferrer"});
+ if(list.length>5){const x=E(b,"button","",all?"Vis færre":`Vis alle ${list.length}`);x.onclick=()=>{all=!all;trades(D)}}}
+function plan(box,x,d){if(!d.hold)return;const u=drop(box,"plan"+x.mint+x.ts,"Se planen"),at=k=>x.entry*(1+k/100),trail=x.peak>=at(15),low=trail?Math.max(x.peak*(1-d.trail/100),at(-d.stop)):at(-d.stop),res=x.got+x.value*low/x.price-x.cost;
+ row(u,"Købt til",price(x.entry),`Score ${dec(x.score)}. Grund: ${x.why}.`);
+ row(u,trail?"Sælg alt ved (følger med op)":"Stop, sælg alt ved",price(low),`Giver ca. ${sign(res)} i alt, men kursen kan falde længere, før botten når at sælge.`);
+ row(u,x.tp?"Halvdelen er solgt":"Sælg halvdelen ved",x.tp?usd(x.got):price(at(d.tp)),x.tp?"Resten kører videre med stoppet ovenfor.":`Det er +${d.tp} %. Resten kører videre.`);
+ if(!trail)row(u,"Stoppet følger med op fra",price(at(15)),`Fra +15 % sælges alt, hvis kursen falder ${d.trail} % fra toppen.`);
+ row(u,"Nødudgang, pulje under","$"+n0(Math.round(x.liq*.7)),"Så er nogen ved at trække pengene ud.");
+ row(u,"Sælg senest kl.",time(x.ts+d.hold*60),"Eller før, hvis der kommer ny omtale, og kursen er mindst 5 % oppe.")}
 function positions(d){const b=$("pos");b.replaceChildren();if(!d.pos.length)E(b,"div","dim",`Botten køber kun, når de 10 agenter samlet når ${dec(d.need)}. Så bruger den omkring halvdelen af pengene.`);let sum=0;
  d.pos.forEach(x=>{const p=E(b,"div","p"),h=E(p,"header"),q=x.value+x.got-x.cost,ch=(x.price/x.entry-1)*100,at=c=>Math.max(0,Math.min(100,(c+d.stop)/(d.stop+d.tp)*100))+"%";sum+=q;const a=E(h,"a","",x.sym);a.href=dex(x.mint);a.target="_blank";a.rel="noopener noreferrer";E(h,"span","num "+tone(q),sign(q));E(p,"div","dim",`${x.why} · ${usd(x.cost)} kl. ${time(x.ts)}`);
  const t=E(p,"div","track");E(t,"u").style.left=at(0);E(t,"i").style.left=at(ch);const e=E(p,"div","ends dim");E(e,"span","",`Stop −${d.stop} %`);E(e,"span","num",`Nu ${ch<0?"−":"+"}${Math.abs(ch).toFixed(0)} %`);E(e,"span","",`Mål +${d.tp} %`);plan(p,x,d)});
@@ -104,7 +111,7 @@ async function load(){try{const r=await fetch(SRC+"?t="+Date.now(),{cache:"no-st
  $("eq").textContent=usd(d.equity);$("delta").textContent=sign(p);$("delta").className="num "+tone(p);
  $("l1").textContent=`${n0(d.scanned)} set i dag · ${n0(d.funnel?.active)} værd at tjekke`;funnel(d.funnel);positions(d);
  $("l4").textContent=`${d.won} vundet, ${d.lost} tabt · i dag ${sign(today)}`;if(d.curve.length)curve(d.curve,d.start_usd);
- rows("log",d.log.filter(x=>x.kind!=="BLOK").map(x=>[time(x.ts),`${x.kind} ${x.sym}: ${x.text}`,x.usd==null?"":{v:sign(x.usd),c:x.usd}]),"Ingen handler endnu");
+ trades(d);
  rows("days",[["I dag",`${d.day.won} vundet, ${d.day.lost} tabt`,{v:sign(today),c:today}],...d.history.slice().reverse().map(n=>[n.label,`${n.won} vundet, ${n.lost} tabt`,{v:sign(n.to-n.from),c:n.to-n.from}])]);beat()
 }catch(e){if(!D)$("beat").textContent="Kan ikke hente data"}}
 load();play();setInterval(load,30000);setInterval(beat,1000);
