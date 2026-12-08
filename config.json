@@ -1,5 +1,5 @@
 {
-  "start_usd": 120,
+  "start_usd": 500,
   "broke_usd": 25,
   "consensus": 0.95,
   "consensus_temp": {"value": 0.60, "until": "2026-12-08T13:18:00+01:00"},

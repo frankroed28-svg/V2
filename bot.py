@@ -485,17 +485,26 @@ class Bot:
                                    "won": d["won"], "lost": d["lost"]})
         del self.st["history"][:-60]
 
+    def new_round(self, label, why):
+        st = self.st
+        self.book(f"{st['day']['date']}, runde {st['round']} {label}")
+        st["round"] += 1
+        st.update(cash=CFG["start_usd"], start_usd=CFG["start_usd"], won=0, lost=0, start=now(), curve=[],
+                  day=new_day(CFG["start_usd"]))
+        self.log("NY RUNDE", "", f"{why}, ny start med ${CFG['start_usd']}")
+
     def upkeep(self):
         """Ny dag ved midnat, ny runde når pengene er brugt op, og oprydning så filerne ikke vokser."""
         st, t = self.st, now()
         if st["day"]["date"] != today():
             self.book(st["day"]["date"])
             st.update(day=new_day(self.equity()), seen=[], passed={}, blocked={}, errors={}, grok_calls=0)
-        if not st["pos"] and st["cash"] < CFG["broke_usd"]:
-            self.book(f"{st['day']['date']}, runde {st['round']} tabt")
-            st["round"] += 1
-            st.update(cash=CFG["start_usd"], won=0, lost=0, start=t, curve=[], day=new_day(CFG["start_usd"]))
-            self.log("NY RUNDE", "", f"pengene var brugt op, ny start med ${CFG['start_usd']}")
+        if st["start_usd"] != CFG["start_usd"]:
+            for mint, p in list(st["pos"].items()):
+                self.sell(mint, 1.0, "ny startsaldo, runden lukkes", {"price": p["price"], "liq": p["liq"]})
+            self.new_round("slut", "startsaldoen er ændret")
+        elif not st["pos"] and st["cash"] < CFG["broke_usd"]:
+            self.new_round("tabt", "pengene var brugt op")
         st["attention"] = {k: v for k, v in st["attention"].items() if t - v[-1]["ts"] < 7200}
         st["benched"] = {k: v for k, v in st["benched"].items() if v > t}
         st["strikes"] = {k: v for k, v in st["strikes"].items() if t - v["ts"] < 7200}
@@ -536,7 +545,7 @@ def new_day(equity):
 
 
 def new_state():
-    return {"start": now(), "updated": now(), "cash": CFG["start_usd"], "pos": {}, "closed": [], "log": [],
+    return {"start": now(), "updated": now(), "start_usd": CFG["start_usd"], "cash": CFG["start_usd"], "pos": {}, "closed": [], "log": [],
             "curve": [[round(now()), CFG["start_usd"]]], "watch": {}, "seen": [], "active_boosts": {}, "attention": {},
             "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "looking": [], "first": {}, "strikes": {}, "benched": {}, "funnel": {}, "ticks": 0, "disc": 0, "grok_calls": 0,
             "round": 1, "won": 0, "lost": 0, "day": new_day(CFG["start_usd"]), "history": []}
@@ -551,6 +560,7 @@ def load():
         old["won"] = sum(c["pnl"] > 0 for c in old["closed"])
         old["lost"] = len(old["closed"]) - old["won"]
         old["day"] = {**new_day(CFG["start_usd"]), "won": old["won"], "lost": old["lost"]}
+    old.setdefault("start_usd", 120)    # alle gamle runder startede med 120
     return {**new_state(), **old}
 
 
@@ -562,7 +572,8 @@ def save(st):
          "round": st["round"], "won": st["won"], "lost": st["lost"], "day": st["day"], "scanned": len(st["seen"]),
          "passed": len(st["passed"]), "blocked": len(st["blocked"])}
     (DATA / "dashboard.json").write_text(json.dumps({
-        **s, "looking": st["looking"], "funnel": st["funnel"], "need": need(), "min_liq": CFG["min_liq"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": [x for x in st["log"] if x["kind"] != "BLOK"][:30], "curve": st["curve"],
+        **s, "looking": st["looking"], "funnel": st["funnel"], "need": need(), "min_liq": CFG["min_liq"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"],
+        "trail": CFG["trail_pct"], "hold": CFG["max_hold_min"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": [x for x in st["log"] if x["kind"] != "BLOK"][:30], "curve": st["curve"],
         "errors": st["errors"], "history": st["history"], "grok": st["grok_calls"]}, ensure_ascii=False))
     clock = lambda ts: datetime.fromtimestamp(ts, CPH).strftime("%d/%m %H:%M")  # noqa: E731
     lines = [f"# v2: ${eq:.2f}", "", f"Runde {st['round']}, startede {clock(st['start'])} med ${CFG['start_usd']} papirpenge. "

@@ -1,11 +1,11 @@
 # v2: memecoin-bot (papirpenge)
 
-Startede med $120 papirpenge og handler friske Solana-memecoins døgnet rundt. Ingen wallet, ingen nøgler, ingen rigtige køb.
+Starter med $500 papirpenge og handler friske Solana-memecoins døgnet rundt. Ingen wallet, ingen nøgler, ingen rigtige køb.
 
 - **Resultat nu:** [STATUS](../../blob/data/data/STATUS.md)
 - **Stop:** Actions → v2 bot → menuen ••• → Disable workflow, og afbryd derefter kørslen med Cancel workflow
 - **Start igen:** Enable workflow og derefter Run workflow
-- **Er saldoen under $25 uden åbne positioner**, er runden tabt, og en ny starter med $120. Tabet står i "Dag for dag".
+- **Er saldoen under $25 uden åbne positioner**, er runden tabt, og en ny starter med $500. Tabet står i "Dag for dag".
 - **Drift:** hver kørsel varer 5 timer og 40 minutter og starter selv den næste. Et ur hver 2. time er reserve. Saldo og positioner ligger på branch `data`.
 - **Regler:** [config.json](config.json)
 

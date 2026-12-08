@@ -28,7 +28,7 @@ svg{display:block;width:100%}svg text{fill:var(--ink);font:13px system-ui,sans-s
 .coin{display:flex;gap:10px;align-items:center}.coin img{width:40px;height:40px;border-radius:50%;object-fit:cover}.coin img[hidden]{display:none}.coin div{min-width:0;flex:1;overflow-wrap:anywhere}.coin b{display:block}
 a{color:var(--sig)}dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:0}dt{color:var(--dim);font-size:14px}dd{margin:0;font-weight:600}
 .f{display:grid;grid-template-columns:1fr auto;gap:2px 8px}.f+.f{margin-top:8px}.f i{grid-column:1/-1;height:5px;border-radius:3px;background:var(--thread);min-width:3px}
-.p+.p{margin-top:18px}.p header,.ends{display:flex;justify-content:space-between}.p header{font-weight:600}
+.p+.p{margin-top:24px}.plan{list-style:none;margin:12px 0 0;padding:0;font-size:15px}.plan li{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:8px 0;border-top:1px solid var(--line)}.plan b{font-variant-numeric:tabular-nums;text-align:right}.plan span.dim{grid-column:1/-1}.p header,.ends{display:flex;justify-content:space-between}.p header{font-weight:600}
 .track{position:relative;height:6px;border-radius:3px;background:var(--line);margin:12px 0 8px}.track i{position:absolute;top:-4px;width:14px;height:14px;border-radius:50%;margin-left:-7px;background:var(--thread)}.track u{position:absolute;top:-3px;width:2px;height:12px;background:var(--dim)}
 table{width:100%;border-collapse:collapse;font-size:15px}td{padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}td:last-child{text-align:right;padding-right:0;white-space:nowrap}#log td:first-child,#days td:first-child{min-width:64px}#log td:nth-child(2){width:100%}#wheel g{outline:none}#wheel g:focus-visible text{text-decoration:underline}h3{font-size:15px;margin:0 0 4px}
 @media(prefers-reduced-motion:no-preference){details.on:before{animation:b 1.6s infinite}@keyframes b{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--thread) 30%,transparent)}}}
@@ -86,9 +86,17 @@ function funnel(f){const b=$("funnel");b.replaceChildren();[["followed","Følges
 function curve(c,start){const s=$("curve");s.replaceChildren();const v=c.map(p=>p[1]),lo=Math.min(start,...v)*.97,hi=Math.max(start,...v)*1.03,t0=c[0][0],t1=Math.max(c.at(-1)[0],t0+60),X=t=>4+(t-t0)/(t1-t0)*352,Y=q=>122-(q-lo)/(hi-lo)*112;
  S(s,"line",{x1:4,x2:356,y1:Y(start),y2:Y(start),stroke:"var(--dim)","stroke-dasharray":"4 4"});S(s,"polyline",{points:c.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:"var(--thread)","stroke-width":2.5,"stroke-linejoin":"round"});
  S(s,"text",{x:4,y:144,style:"text-anchor:start"},date(t0)+" "+time(t0));S(s,"text",{x:356,y:144,style:"text-anchor:end"},time(c.at(-1)[0]))}
+function plan(box,x,d){if(!d.hold)return;const u=E(box,"ul","plan"),at=k=>x.entry*(1+k/100),trail=x.peak>=at(15),low=trail?Math.max(x.peak*(1-d.trail/100),at(-d.stop)):at(-d.stop),res=x.got+x.value*low/x.price-x.cost,
+ row=(a,b,c)=>{const l=E(u,"li");E(l,"span","",a);E(l,"b","",b);E(l,"span","dim",c)};
+ row("Købt til",price(x.entry),`Score ${dec(x.score)}. Grund: ${x.why}.`);
+ row(trail?"Sælg alt ved (følger med op)":"Stop, sælg alt ved",price(low),`Giver ca. ${sign(res)} i alt, men kursen kan falde længere, før botten når at sælge.`);
+ row(x.tp?"Halvdelen er solgt":"Sælg halvdelen ved",x.tp?usd(x.got):price(at(d.tp)),x.tp?"Resten kører videre med stoppet ovenfor.":`Det er +${d.tp} %. Resten kører videre.`);
+ if(!trail)row("Stoppet følger med op fra",price(at(15)),`Fra +15 % sælges alt, hvis kursen falder ${d.trail} % fra toppen.`);
+ row("Nødudgang, pulje under","$"+n0(Math.round(x.liq*.7)),"Så er nogen ved at trække pengene ud.");
+ row("Sælg senest kl.",time(x.ts+d.hold*60),"Eller før, hvis der kommer ny omtale, og kursen er mindst 5 % oppe.")}
 function positions(d){const b=$("pos");b.replaceChildren();if(!d.pos.length)E(b,"div","dim",`Botten køber kun, når de 10 agenter samlet når ${dec(d.need)}. Så bruger den omkring halvdelen af pengene.`);let sum=0;
  d.pos.forEach(x=>{const p=E(b,"div","p"),h=E(p,"header"),q=x.value+x.got-x.cost,ch=(x.price/x.entry-1)*100,at=c=>Math.max(0,Math.min(100,(c+d.stop)/(d.stop+d.tp)*100))+"%";sum+=q;const a=E(h,"a","",x.sym);a.href=dex(x.mint);a.target="_blank";a.rel="noopener noreferrer";E(h,"span","num "+tone(q),sign(q));E(p,"div","dim",`${x.why} · ${usd(x.cost)} kl. ${time(x.ts)}`);
- const t=E(p,"div","track");E(t,"u").style.left=at(0);E(t,"i").style.left=at(ch);const e=E(p,"div","ends dim");E(e,"span","",`Stop −${d.stop} %`);E(e,"span","num",`Nu ${ch<0?"−":"+"}${Math.abs(ch).toFixed(0)} %`);E(e,"span","",`Mål +${d.tp} %`)});
+ const t=E(p,"div","track");E(t,"u").style.left=at(0);E(t,"i").style.left=at(ch);const e=E(p,"div","ends dim");E(e,"span","",`Stop −${d.stop} %`);E(e,"span","num",`Nu ${ch<0?"−":"+"}${Math.abs(ch).toFixed(0)} %`);E(e,"span","",`Mål +${d.tp} %`);plan(p,x,d)});
  $("l3").textContent=d.pos.length?`Ejer ${d.pos.map(x=>x.sym).join(" og ")} · ${sign(sum)}`:"Ejer ingen mønter lige nu"}
 function beat(){if(!D)return;const s=Math.max(0,Math.round(Date.now()/1000-D.updated)),ago=s<90?s+" sek.":s<7200?Math.round(s/60)+" min.":Math.round(s/3600)+" timer",b=$("beat"),ok=s<480;
  b.textContent=(ok?"Arbejder":s<1200?"Forsinket":"Stoppet?")+" · "+ago+" siden";b.className="dim"+(ok?"":s<1200?" warn":" down");$("s2").classList.toggle("on",ok)}

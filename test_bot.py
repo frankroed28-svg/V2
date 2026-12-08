@@ -42,6 +42,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(B, "DATA", tmp_path)
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.setitem(B.CFG, "consensus_temp", None)
+    monkeypatch.setitem(B.CFG, "start_usd", 120)
     w["bot"] = B.Bot(B.new_state())
     return w
 
@@ -207,3 +208,14 @@ def test_blocked_five_times_is_away_for_an_hour(world, monkeypatch):
     clock[0] += 3600
     bot.tick()
     assert len(bot.st["looking"]) == 1 and bot.st["strikes"][MINT]["n"] == 1
+
+
+def test_changed_start_money_closes_round_and_starts_new(world, monkeypatch):
+    spike(world)
+    monkeypatch.setitem(B.CFG, "start_usd", 500)
+    st = world["bot"].st
+    world["bot"].upkeep()
+    assert st["cash"] == 500 and st["round"] == 2 and not st["pos"] and st["won"] + st["lost"] == 0
+    assert st["history"][0]["from"] == 120 and st["history"][0]["to"] < 120 and st["history"][0]["lost"] == 1
+    world["bot"].upkeep()
+    assert st["round"] == 2
