@@ -200,6 +200,12 @@ def hunters(m, g, attention, trades):
     return h, max(setups, key=lambda x: x[1])
 
 
+def need():
+    """Kravet til scoren lige nu. Et midlertidigt krav udløber af sig selv."""
+    tmp = CFG.get("consensus_temp")
+    return tmp["value"] if tmp and now() < datetime.fromisoformat(tmp["until"]).timestamp() else CFG["consensus"]
+
+
 def consensus(g, setup_score):
     return 0.6 * sum(g.values()) / len(g) + 0.4 * setup_score
 
@@ -381,7 +387,7 @@ class Bot:
             self.log("DELSALG", p["sym"], why)
             return
         pnl = p["got"] - p["cost"]
-        self.st["closed"].append({"ts": round(now()), "sym": p["sym"], "mint": mint, "setup": p["setup"],
+        self.st["closed"].append({"ts": round(now()), "sym": p["sym"], "mint": mint, "setup": p["setup"], "score": p["score"],
                                   "cost": round(p["cost"], 2), "pnl": round(pnl, 2), "why": why,
                                   "min": round((now() - p["ts"]) / 60, 1)})
         del self.st["closed"][:-200]
@@ -447,7 +453,9 @@ class Bot:
             h, (name, s, text) = hunters(m, g, self.attention(m["mint"], t - 300), self.load_trades(m))
             c = consensus(g, s)
             view.update(score=round(c, 2), agents={k: round(v, 2) for k, v in {**g, **h}.items()})
-            if c >= CFG["consensus"] and len(st["pos"]) < CFG["max_positions"]:
+            if s < 0.5:     # kan kun købes, mens kravet er sænket
+                name, text = "uden signal", "sikker, men uden købssignal"
+            if c >= need() and len(st["pos"]) < CFG["max_positions"]:
                 self.buy(m, name, text, c)
                 view["bought"] = m["mint"] in st["pos"]
         # Til siden: købte først, derefter dem botten senest har opdaget. Godkendte får mindst halvdelen af pladserne.
@@ -540,7 +548,7 @@ def save(st):
          "round": st["round"], "won": st["won"], "lost": st["lost"], "day": st["day"], "scanned": len(st["seen"]),
          "passed": len(st["passed"]), "blocked": len(st["blocked"])}
     (DATA / "dashboard.json").write_text(json.dumps({
-        **s, "looking": st["looking"], "funnel": st["funnel"], "need": CFG["consensus"], "min_liq": CFG["min_liq"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": [x for x in st["log"] if x["kind"] != "BLOK"][:30], "curve": st["curve"],
+        **s, "looking": st["looking"], "funnel": st["funnel"], "need": need(), "min_liq": CFG["min_liq"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": [x for x in st["log"] if x["kind"] != "BLOK"][:30], "curve": st["curve"],
         "errors": st["errors"], "history": st["history"], "grok": st["grok_calls"]}, ensure_ascii=False))
     clock = lambda ts: datetime.fromtimestamp(ts, CPH).strftime("%d/%m %H:%M")  # noqa: E731
     lines = [f"# v2: ${eq:.2f}", "", f"Runde {st['round']}, startede {clock(st['start'])} med ${CFG['start_usd']} papirpenge. "

@@ -41,6 +41,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(B, "get", get)
     monkeypatch.setattr(B, "DATA", tmp_path)
     monkeypatch.delenv("XAI_API_KEY", raising=False)
+    monkeypatch.setitem(B.CFG, "consensus_temp", None)
     w["bot"] = B.Bot(B.new_state())
     return w
 
@@ -172,3 +173,21 @@ def test_old_coins_are_dropped_and_search_varies(world):
     assert MINT not in bot.st["watch"]
     bot.discover()
     assert MINT not in bot.st["watch"] and bot.st["disc"] == 2
+
+
+def test_temporary_limit_buys_safe_coin_and_then_expires(world, monkeypatch):
+    stamp = lambda s: B.datetime.fromtimestamp(time.time() + s, B.CPH).isoformat()
+    monkeypatch.setitem(B.CFG, "consensus_temp", {"value": 0.6, "until": stamp(-1)})
+    world["pair"] = pair(vol5=0)
+    world["bot"].tick()
+    assert B.need() == 0.95 and not world["bot"].st["pos"]
+    monkeypatch.setitem(B.CFG, "consensus_temp", {"value": 0.6, "until": stamp(60)})
+    world["bot"].tick()
+    assert world["bot"].st["pos"][MINT]["setup"] == "uden signal"
+
+
+def test_unsafe_coin_is_not_bought_at_low_limit(world, monkeypatch):
+    monkeypatch.setitem(B.CFG, "consensus_temp", {"value": 0.6, "until": "2099-01-01T00:00:00+01:00"})
+    world["report"] = report(markets=[{"pubkey": "P", "lp": {"lpLockedPct": 0}}])
+    spike(world)
+    assert not world["bot"].st["pos"]
