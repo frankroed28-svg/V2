@@ -74,6 +74,9 @@ def flatten(p):
          "vol5": num(vol.get("m5")), "vol60": num(vol.get("h1")),
          "buys5": num(m5.get("buys")), "sells5": num(m5.get("sells")),
          "buys60": num(h1.get("buys")), "sells60": num(h1.get("sells")), "ch5": num(ch.get("m5"))}
+    img = str((p.get("info") or {}).get("imageUrl") or "")
+    m["img"] = img if img.startswith("https://cdn.dexscreener.com/") else ""
+    m["name"] = " ".join(re.findall(r"\w+", str(p["baseToken"].get("name") or "")))[:32]
     # Normal 5-minutters volumen i resten af den seneste time. Unge par har ikke en hel time bag sig.
     slots = min(age or 60, 60) / 5 - 1
     base = (m["vol60"] - m["vol5"]) / slots if slots >= 1 else 0
@@ -402,7 +405,8 @@ class Bot:
             if f is None:
                 continue
             g, veto = guards(m, f)
-            view = {"sym": m["sym"], "agents": {k: round(v, 2) for k, v in g.items()}, "veto": veto[0] if veto else None}
+            view = {"sym": m["sym"], "agents": {k: round(v, 2) for k, v in g.items()}, "veto": veto[0] if veto else None,
+                    **{k: m[k] for k in ("mint", "name", "img", "price", "liq", "ch5", "vol5")}, "age": round(m["age"])}
             seen.append(view)
             if veto:
                 st["passed"].pop(m["mint"], None)
@@ -506,7 +510,7 @@ def save(st):
          "round": st["round"], "won": st["won"], "lost": st["lost"], "day": st["day"], "scanned": len(st["seen"]),
          "passed": len(st["passed"]), "blocked": len(st["blocked"])}
     (DATA / "dashboard.json").write_text(json.dumps({
-        **s, "looking": st["looking"], "need": CFG["consensus"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": list(st["pos"].values()), "log": st["log"][:40], "curve": st["curve"],
+        **s, "looking": st["looking"], "need": CFG["consensus"], "stop": CFG["stop_pct"], "tp": CFG["tp_pct"], "pos": [{**p, "mint": k} for k, p in st["pos"].items()], "log": st["log"][:40], "curve": st["curve"],
         "errors": st["errors"], "history": st["history"], "grok": st["grok_calls"]}, ensure_ascii=False))
     clock = lambda ts: datetime.fromtimestamp(ts, CPH).strftime("%d/%m %H:%M")  # noqa: E731
     lines = [f"# v2: ${eq:.2f}", "", f"Runde {st['round']}, startede {clock(st['start'])} med ${CFG['start_usd']} papirpenge. "

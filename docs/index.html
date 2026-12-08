@@ -20,7 +20,11 @@ svg{display:block;width:100%;max-width:440px;margin:auto}svg text{fill:var(--ink
 .arc{transition:stroke-dasharray .35s}#beam{transition:transform .25s;transform-origin:180px 156px}
 #verdict{text-align:center;font-weight:600;min-height:48px;margin:4px 0 8px}
 #coins{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-#coins span{border:1.5px solid var(--line);border-radius:8px;padding:3px 9px;font-size:14px}#coins .on{border-color:var(--ink);font-weight:600}
+#coins button{border:1.5px solid var(--line);border-radius:8px;padding:9px 12px;font:inherit;font-size:14px;background:none;color:var(--ink);cursor:pointer}#coins .up{color:var(--up)}#coins .down{color:var(--down)}#coins .on{border-color:var(--ink);font-weight:600}
+#coin{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 12px}#coin[hidden]{display:none}
+#coin header{display:flex;gap:12px;align-items:center}#coin img{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}#coin img[hidden]{display:none}#coin header b{display:block;font-size:18px;overflow-wrap:anywhere}
+#coin dl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}#coin dt{color:var(--dim);font-size:14px}#coin dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+a{color:var(--blue)}#link{display:block;text-align:center;padding:10px;border:1.5px solid var(--blue);border-radius:8px;text-decoration:none;font-weight:600}
 .p+.p{margin-top:18px}.p header{display:flex;justify-content:space-between;font-weight:600}
 .track{position:relative;height:8px;border-radius:4px;background:var(--line);margin:12px 0 6px}
 .track i{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;margin-left:-8px;background:var(--ink);border:3px solid var(--card)}
@@ -34,7 +38,7 @@ td:last-child{text-align:right;padding-right:0;white-space:nowrap}tr:first-child
 </head>
 <body><main>
 <section><h1>v2 bot · papirpenge</h1><div class="big num" id="eq">…</div><div id="sub" class="dim"></div><div id="live"><span id="dot"></span><span id="beat">Henter data</span></div></section>
-<section><h2>Agenterne arbejder</h2><svg id="wheel" viewBox="0 0 360 322" role="img" aria-label="De 10 agenters score for den viste mønt"></svg><div id="verdict"></div><div id="coins"></div><p class="dim" style="margin:12px 0 0;text-align:center">Afspiller de seneste rigtige tjek. Grøn er sikkerhed, blå er købssignal.</p></section>
+<section><h2>Agenterne arbejder</h2><svg id="wheel" viewBox="0 0 360 322" role="img" aria-label="De 10 agenters score for den viste mønt"></svg><div id="verdict"></div><div id="coin" hidden><header><img id="img" alt="" hidden><div><b id="cname"></b><span class="dim" id="csym"></span></div></header><dl><div><dt>Kurs</dt><dd id="cprice"></dd></div><div><dt>Seneste 5 min.</dt><dd id="cch"></dd></div><div><dt>Alder</dt><dd id="cage"></dd></div><div><dt>Penge i puljen</dt><dd id="cliq"></dd></div></dl><a id="link" target="_blank" rel="noopener noreferrer">Se mønten på DexScreener</a></div><div id="coins"></div><p class="dim" style="margin:12px 0 0;text-align:center">Tryk på en mønt for at blive på den, og tryk igen for at slippe. Viser de seneste rigtige tjek. Grøn er sikkerhed, blå er købssignal.</p></section>
 <section class="stats"><div><b class="num" id="scanned">–</b><span class="dim">Set i dag</span></div><div><b class="num" id="passed">–</b><span class="dim">Godkendt</span></div><div><b class="num" id="blocked">–</b><span class="dim">Blokeret</span></div><div><b class="num" id="wl">–</b><span class="dim">Vundet/tabt</span></div></section>
 <div class="two"><section><h2>Åbne positioner</h2><div id="pos"></div></section><section><h2>Saldo</h2><svg id="curve" viewBox="0 0 360 170" role="img" aria-label="Saldo over tid"></svg></section></div>
 <section><h2>Log</h2><table id="log"></table></section>
@@ -48,7 +52,12 @@ const usd=x=>"$"+x.toLocaleString("da-DK",{minimumFractionDigits:2,maximumFracti
 const fmt=(t,o)=>new Date(t*1000).toLocaleString("da-DK",{...o,timeZone:"Europe/Copenhagen"}),time=t=>fmt(t,{hour:"2-digit",minute:"2-digit"}),date=t=>fmt(t,{day:"numeric",month:"short"});
 const S=(p,tag,a,text)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;p.append(e);return e};
 const E=(p,tag,c,text)=>{const e=document.createElement(tag);if(c)e.className=c;if(text!=null)e.textContent=text;p.append(e);return e};
-let D=null;
+let D=null,pick=null,wake=null;
+const dex=m=>"https://dexscreener.com/solana/"+encodeURIComponent(m),price=p=>"$"+p.toLocaleString("da-DK",{maximumSignificantDigits:4,maximumFractionDigits:12});
+$("img").onerror=()=>$("img").hidden=true;
+function coin(m){$("coin").hidden=!m?.mint;if(!m?.mint)return;const i=$("img"),src=(m.img||"").startsWith("https://cdn.dexscreener.com/")?m.img:"";if(i.getAttribute("src")!==src){i.hidden=!src;src?i.src=src:i.removeAttribute("src")}
+ $("cname").textContent=m.name||m.sym;$("csym").textContent=m.sym+" · Solana";$("cprice").textContent=price(m.price);$("cch").textContent=(m.ch5<0?"−":"+")+Math.abs(m.ch5).toLocaleString("da-DK",{maximumFractionDigits:1})+" %";$("cch").className=m.ch5>0?"up":m.ch5<0?"down":"";
+ $("cage").textContent=m.age<120?m.age+" min.":Math.round(m.age/60)+" timer";$("cliq").textContent="$"+Math.round(m.liq).toLocaleString("da-DK");$("link").href=dex(m.mint)}
 // Møntnavne kommer udefra: altid textContent, aldrig innerHTML.
 function rows(id,list,empty){const t=$(id);t.replaceChildren();(list.length?list:[[empty]]).forEach(r=>{const tr=t.insertRow();r.forEach(c=>{const td=tr.insertCell();td.textContent=c?.v??c??"";if(c?.c!=null)td.className=c.c>0?"up":c.c<0?"down":""});if(r.length===1)tr.cells[0].style.cssText="text-align:left;white-space:normal"})}
 // ---- hjulet
@@ -56,23 +65,24 @@ const W=$("wheel"),beam=S(W,"line",{id:"beam",x1:180,y1:106,x2:180,y2:70,stroke:
 const arcs=KEYS.map((k,i)=>{const a=(i*36-90)*Math.PI/180,x=180+120*Math.cos(a),y=152+112*Math.sin(a);S(W,"circle",{cx:x,cy:y,r:17,fill:"none",stroke:"var(--line)","stroke-width":5});
  const c=S(W,"circle",{class:"arc",cx:x,cy:y,r:17,fill:"none",stroke:i<5?"var(--up)":"var(--blue)","stroke-width":5,"stroke-dasharray":"0 107",transform:`rotate(-90 ${x} ${y})`,opacity:0});S(W,"text",{x,y:y+36},NAMES[k]);return c});
 const sym=S(W,"text",{x:180,y:152,style:"font-size:17px;font-weight:600"},""),score=S(W,"text",{x:180,y:180,style:"font-size:24px;font-weight:700"},"");
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=ms=>new Promise(r=>{const t=setTimeout(r,ms);wake=()=>{clearTimeout(t);r()}});
 function arc(i,v){const c=arcs[i];c.setAttribute("stroke-dasharray",`${v*106.8} 107`);c.setAttribute("opacity",v>0?1:0)}
 async function play(){let n=0;for(;;){const list=D?.looking||[];
- if(!list.length){sym.textContent="Leder";score.textContent="";$("verdict").textContent=D?"Ingen mønter at tjekke lige nu":"";KEYS.forEach((k,i)=>arc(i,0));$("coins").replaceChildren();await wait(1500);continue}
- n%=list.length;const m=list[n];$("coins").replaceChildren();list.forEach((c,i)=>E($("coins"),"span",(i===n?"on ":"")+(c.bought?"up":c.veto?"down":""),c.sym));
+ if(!list.length){sym.textContent="Leder";score.textContent="";$("verdict").textContent=D?"Ingen mønter at tjekke lige nu":"";KEYS.forEach((k,i)=>arc(i,0));$("coins").replaceChildren();coin();await wait(1500);continue}
+ const held=pick==null?-1:list.findIndex(c=>c.mint===pick);if(held<0)pick=null;n=held<0?n%list.length:held;const m=list[n],now=pick;coin(m);$("coins").replaceChildren();
+ list.forEach((c,i)=>{const b=E($("coins"),"button",(i===n?"on ":"")+(c.bought?"up":c.veto?"down":""),c.sym);b.setAttribute("aria-pressed",pick!=null&&pick===c.mint);b.onclick=()=>{pick=pick===c.mint?null:c.mint;wake?.()}});
  sym.textContent=m.sym;score.textContent="";$("verdict").className="";$("verdict").textContent="Tjekker …";KEYS.forEach((k,i)=>arc(i,0));
  beam.setAttribute("opacity",CALM?0:1);
- for(let i=0;i<KEYS.length;i++){const v=m.agents[KEYS[i]];if(v==null)break;beam.style.transform=`rotate(${i*36}deg)`;arc(i,v);if(!CALM)await wait(230)}
+ for(let i=0;i<KEYS.length;i++){const v=m.agents[KEYS[i]];if(v==null)break;beam.style.transform=`rotate(${i*36}deg)`;arc(i,v);if(!CALM)await wait(230);if(pick!==now)break}if(pick!==now){if(pick==null)n++;continue}
  beam.setAttribute("opacity",0);const v=$("verdict");
  if(m.veto){v.className="down";v.textContent="Blokeret: "+m.veto}else{score.textContent=dec(m.score);v.className=m.bought?"up":"";v.textContent=m.bought?"Købt":m.score>=D.need?"Klar, men blev ikke købt":`Sikker nok, men mangler købssignal (kræver ${dec(D.need)})`;if(!m.bought&&m.score<D.need&&Object.values(m.agents).slice(0,5).some(x=>x<.6))v.textContent=`For lav score (kræver ${dec(D.need)})`}
- n++;await wait(CALM?5000:2300)}}
+ await wait(pick!=null?30000:CALM?5000:3500);if(pick==null)n++}}
 // ---- resten
 function curve(c,start){const s=$("curve");s.replaceChildren();const v=c.map(p=>p[1]),lo=Math.min(start,...v)*.97,hi=Math.max(start,...v)*1.03,t0=c[0][0],t1=Math.max(c.at(-1)[0],t0+60),X=t=>6+(t-t0)/(t1-t0)*348,Y=q=>140-(q-lo)/(hi-lo)*125;
  S(s,"line",{x1:6,x2:354,y1:Y(start),y2:Y(start),stroke:"var(--dim)","stroke-dasharray":"4 4"});S(s,"polyline",{points:c.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:"var(--blue)","stroke-width":2.5,"stroke-linejoin":"round"});
  S(s,"text",{x:6,y:162,style:"text-anchor:start"},date(t0)+" "+time(t0));S(s,"text",{x:354,y:162,style:"text-anchor:end"},time(c.at(-1)[0]))}
 function positions(d){const b=$("pos");b.replaceChildren();if(!d.pos.length)E(b,"div","dim","Ingen lige nu. Botten venter på et sikkert signal.");
- d.pos.forEach(x=>{const p=E(b,"div","p"),h=E(p,"header"),q=x.value+x.got-x.cost,ch=(x.price/x.entry-1)*100,at=c=>Math.max(0,Math.min(100,(c+d.stop)/(d.stop+d.tp)*100))+"%";E(h,"span","",x.sym);E(h,"span","num "+(q>0?"up":"down"),sign(q));E(p,"div","dim",x.why+" · "+usd(x.cost));
+ d.pos.forEach(x=>{const p=E(b,"div","p"),h=E(p,"header"),q=x.value+x.got-x.cost,ch=(x.price/x.entry-1)*100,at=c=>Math.max(0,Math.min(100,(c+d.stop)/(d.stop+d.tp)*100))+"%";const a=E(h,x.mint?"a":"span","",x.sym);if(x.mint){a.href=dex(x.mint);a.target="_blank";a.rel="noopener noreferrer"}E(h,"span","num "+(q>0?"up":"down"),sign(q));E(p,"div","dim",x.why+" · "+usd(x.cost));
  const t=E(p,"div","track");E(t,"u").style.left=at(0);E(t,"i").style.left=at(ch);const e=E(p,"div","ends dim");E(e,"span","",`Stop −${d.stop}%`);E(e,"span","num",`Kurs ${ch<0?"−":"+"}${Math.abs(ch).toFixed(0)}%`);E(e,"span","",`Gevinst +${d.tp}%`)})}
 function beat(){if(!D)return;const s=Math.max(0,Math.round(Date.now()/1000-D.updated)),ago=s<90?s+" sek.":Math.round(s/60)<120?Math.round(s/60)+" min.":Math.round(s/3600)+" timer",L=$("live");
  L.className=s<480?"up ok":s<1200?"warn":"down";$("beat").textContent=(s<480?"Arbejder":s<1200?"Forsinket":"Ser ud til at være stoppet")+" · livstegn for "+ago+" siden"}
