@@ -21,6 +21,8 @@ Startede med $120 papirpenge og handler friske Solana-memecoins døgnet rundt. I
 
 Konsensus = 60 % vagter + 40 % bedste købssignal. Under 0,95 købes der ikke. Mangler sikkerhedsdata, købes der ikke.
 
+En blokeret mønt tjekkes igen hvert 2. minut. Er den blokeret 5 gange, holder den pause i en time.
+
 ## Forskelle fra opslaget på X
 
 - **KOL Watch** ser som standard, om en mønts betalte boosts på DexScreener stiger, ikke tweets. Med en xAI-nøgle i secret `XAI_API_KEY` søger Grok også på X. Det koster penge hos xAI, højst 60 kald pr. døgn.

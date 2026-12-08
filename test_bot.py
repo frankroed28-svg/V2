@@ -191,3 +191,19 @@ def test_unsafe_coin_is_not_bought_at_low_limit(world, monkeypatch):
     world["report"] = report(markets=[{"pubkey": "P", "lp": {"lpLockedPct": 0}}])
     spike(world)
     assert not world["bot"].st["pos"]
+
+
+def test_blocked_five_times_is_away_for_an_hour(world, monkeypatch):
+    clock = [time.time()]
+    monkeypatch.setattr(B, "now", lambda: clock[0])
+    world["report"], bot = report(mintAuthority="x"), world["bot"]
+    for i in range(5):
+        bot.tick()
+        bot.tick()      # samme tjek tæller kun én gang
+        assert (MINT in bot.st["benched"]) == (i == 4)
+        clock[0] += 130
+    bot.tick()
+    assert bot.st["looking"] == []
+    clock[0] += 3600
+    bot.tick()
+    assert len(bot.st["looking"]) == 1 and bot.st["strikes"][MINT]["n"] == 1

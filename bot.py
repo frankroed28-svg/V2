@@ -338,7 +338,7 @@ class Bot:
 
     def load_report(self, mint):
         c = self.reports.get(mint)
-        if not c or now() - c[0] > 600:
+        if not c or now() - c[0] > (CFG["recheck_blocked_sec"] if mint in self.st["blocked"] else 600):
             try:
                 c = (now(), parse_report(get(f"{RUG}/{mint}/report")))
             except Exception as e:  # noqa: BLE001  ingen data = intet køb
@@ -346,6 +346,15 @@ class Bot:
                 c = (now() - 480, None)
             self.reports[mint] = c
         return c[1]
+
+    def strike(self, mint):
+        """Tæl hvert nyt sikkerhedstjek, der ender i blokering. Efter 5 får mønten en times pause."""
+        s, checked = self.st["strikes"].setdefault(mint, {"n": 0, "ts": 0}), self.reports[mint][0]
+        if checked != s["ts"]:
+            s.update(n=s["n"] + 1, ts=checked)
+        if s["n"] >= CFG["bench_after"]:
+            del self.st["strikes"][mint]
+            self.st["benched"][mint] = now() + CFG["bench_min"] * 60
 
     def load_trades(self, m):
         c = self.trades.get(m["mint"])
@@ -424,8 +433,9 @@ class Bot:
         young = [m for m in live.values() if m["age"] and CFG["min_age_min"] <= m["age"] <= CFG["max_age_h"] * 60]
         funded = [m for m in young if m["liq"] >= CFG["min_liq"]]
         active = [m for m in funded if m["buys60"] + m["sells60"] >= 50 and m["price"] > 0]
-        pool = [m for m in active if m["mint"] not in st["pos"] and t - st["cool"].get(m["mint"], 0) > 300 and -15 < m["ch5"] < 80]
-        st["funnel"] = {"followed": len(live), "young": len(young), "funded": len(funded), "active": len(active)}
+        pool = [m for m in active if m["mint"] not in st["benched"] and m["mint"] not in st["pos"] and t - st["cool"].get(m["mint"], 0) > 300 and -15 < m["ch5"] < 80]
+        st["funnel"] = {"followed": len(live), "young": len(young), "funded": len(funded), "active": len(active),
+                        "benched": sum(m["mint"] in st["benched"] for m in active)}
         hot = {m["mint"]: bool(self.attention(m["mint"], t - 300)) for m in pool}
         for m in sorted(pool, key=lambda m: (hot[m["mint"]], m["volx"], m["vol5"]), reverse=True):
             if m["mint"] not in self.reports:   # højst 8 nye sikkerhedstjek pr. runde
@@ -445,8 +455,10 @@ class Bot:
                 if m["mint"] not in st["blocked"]:
                     self.log("BLOK", m["sym"], veto[0])
                 st["blocked"][m["mint"]] = veto[0]
+                self.strike(m["mint"])
                 continue
             st["blocked"].pop(m["mint"], None)
+            st["strikes"].pop(m["mint"], None)
             st["passed"][m["mint"]] = m["sym"]
             if m["volx"] >= 4 and not hot[m["mint"]]:
                 self.ask_grok(m)
@@ -485,6 +497,8 @@ class Bot:
             st.update(cash=CFG["start_usd"], won=0, lost=0, start=t, curve=[], day=new_day(CFG["start_usd"]))
             self.log("NY RUNDE", "", f"pengene var brugt op, ny start med ${CFG['start_usd']}")
         st["attention"] = {k: v for k, v in st["attention"].items() if t - v[-1]["ts"] < 7200}
+        st["benched"] = {k: v for k, v in st["benched"].items() if v > t}
+        st["strikes"] = {k: v for k, v in st["strikes"].items() if t - v["ts"] < 7200}
         st["cool"] = {k: v for k, v in st["cool"].items() if t - v < 3600}
         st["first"] = {k: v for k, v in st["first"].items() if t - v < 90000}
         st["active_boosts"] = {k: v for k, v in st["active_boosts"].items() if k in st["watch"] or k in st["pos"]}
@@ -524,7 +538,7 @@ def new_day(equity):
 def new_state():
     return {"start": now(), "updated": now(), "cash": CFG["start_usd"], "pos": {}, "closed": [], "log": [],
             "curve": [[round(now()), CFG["start_usd"]]], "watch": {}, "seen": [], "active_boosts": {}, "attention": {},
-            "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "looking": [], "first": {}, "funnel": {}, "ticks": 0, "disc": 0, "grok_calls": 0,
+            "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "looking": [], "first": {}, "strikes": {}, "benched": {}, "funnel": {}, "ticks": 0, "disc": 0, "grok_calls": 0,
             "round": 1, "won": 0, "lost": 0, "day": new_day(CFG["start_usd"]), "history": []}
 
 
