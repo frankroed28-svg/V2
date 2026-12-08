@@ -11,7 +11,7 @@
   "trail_pct": 12,
   "tp_pct": 25,
   "max_hold_min": 45,
-  "min_liq": 15000,
+  "min_liq": 8000,
   "min_age_min": 10,
   "max_age_h": 24,
   "min_sells_h1": 20,
