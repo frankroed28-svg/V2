@@ -9,6 +9,8 @@ Starter med $500 papirpenge og handler friske Solana-memecoins døgnet rundt. In
 - **Drift:** hver kørsel varer 5 timer og 40 minutter og starter selv den næste. Et ur hver 2. time er reserve. Saldo og positioner ligger på branch `data`.
 - **Regler:** [config.json](config.json)
 
+Købssignaler, der er slået fra, står under `off` i config.json. "frisk" blev slået fra 9/12, fordi 82 handler gav −$326.
+
 ## De 10 agenter
 
 | Vagter (0 er et veto) | Jægere (finder købet) |

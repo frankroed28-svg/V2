@@ -197,6 +197,7 @@ def hunters(m, g, attention, trades):
               ("hvaler", h["hvaler"], "3 store købere på 2 min"),
               ("dyk", h["radar"], "tilbage over VWAP efter dyk"),
               ("frisk", fresh, "frisk par, LP låst, dev ude")]
+    setups = [x for x in setups if x[0] not in CFG.get("off", [])] or [("ingen", 0.0, "intet signal slået til")]
     return h, max(setups, key=lambda x: x[1])
 
 

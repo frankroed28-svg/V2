@@ -4,6 +4,7 @@
   "consensus": 0.95,
   "consensus_temp": {"value": 0.60, "until": "2026-12-08T13:18:00+01:00"},
   "size": {"kol": 0.55, "hvaler": 0.45, "dyk": 0.5, "frisk": 0.5, "uden signal": 0.5},
+  "off": ["frisk"],
   "max_positions": 2,
   "vol_spike": 7,
   "dip_pct": 35,

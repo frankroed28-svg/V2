@@ -43,6 +43,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.setitem(B.CFG, "consensus_temp", None)
     monkeypatch.setitem(B.CFG, "start_usd", 120)
+    monkeypatch.setitem(B.CFG, "off", [])
     w["bot"] = B.Bot(B.new_state())
     return w
 
@@ -219,3 +220,12 @@ def test_changed_start_money_closes_round_and_starts_new(world, monkeypatch):
     assert st["history"][0]["from"] == 120 and st["history"][0]["to"] < 120 and st["history"][0]["lost"] == 1
     world["bot"].upkeep()
     assert st["round"] == 2
+
+
+def test_switched_off_setup_is_never_bought(world, monkeypatch):
+    monkeypatch.setitem(B.CFG, "off", ["frisk"])
+    g = {k: 1.0 for k in B.GUARDS}
+    m = B.flatten(pair(pairCreatedAt=(time.time() - 1800) * 1000))
+    m["ch5"], m["buys5"], m["sells5"] = 10, 30, 10
+    h, (name, score, text) = B.hunters(m, g, [], [])
+    assert name != "frisk" and B.consensus(g, score) < 0.95
