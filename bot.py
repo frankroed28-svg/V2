@@ -491,7 +491,7 @@ class Bot:
         st = self.st
         self.book(f"{st['day']['date']}, runde {st['round']} {label}")
         st["round"] += 1
-        st.update(cash=CFG["start_usd"], start_usd=CFG["start_usd"], won=0, lost=0, start=now(), curve=[],
+        st.update(cash=CFG["start_usd"], start_usd=CFG["start_usd"], restart=CFG.get("restart"), won=0, lost=0, start=now(), curve=[],
                   day=new_day(CFG["start_usd"]))
         self.log("NY RUNDE", "", f"{why}, ny start med ${CFG['start_usd']}")
 
@@ -501,10 +501,10 @@ class Bot:
         if st["day"]["date"] != today():
             self.book(st["day"]["date"])
             st.update(day=new_day(self.equity()), seen=[], passed={}, blocked={}, errors={}, grok_calls=0)
-        if st["start_usd"] != CFG["start_usd"]:
+        if st["start_usd"] != CFG["start_usd"] or st["restart"] != CFG.get("restart"):
             for mint, p in list(st["pos"].items()):
-                self.sell(mint, 1.0, "ny startsaldo, runden lukkes", {"price": p["price"], "liq": p["liq"]})
-            self.new_round("slut", "startsaldoen er ændret")
+                self.sell(mint, 1.0, "ny runde, runden lukkes", {"price": p["price"], "liq": p["liq"]})
+            self.new_round("slut", "ny runde ønsket")
         elif not st["pos"] and st["cash"] < CFG["broke_usd"]:
             self.new_round("tabt", "pengene var brugt op")
         st["attention"] = {k: v for k, v in st["attention"].items() if t - v[-1]["ts"] < 7200}
@@ -547,7 +547,7 @@ def new_day(equity):
 
 
 def new_state():
-    return {"start": now(), "updated": now(), "start_usd": CFG["start_usd"], "cash": CFG["start_usd"], "pos": {}, "closed": [], "log": [],
+    return {"start": now(), "updated": now(), "start_usd": CFG["start_usd"], "restart": CFG.get("restart"), "cash": CFG["start_usd"], "pos": {}, "closed": [], "log": [],
             "curve": [[round(now()), CFG["start_usd"]]], "watch": {}, "seen": [], "active_boosts": {}, "attention": {},
             "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "looking": [], "first": {}, "strikes": {}, "benched": {}, "funnel": {}, "ticks": 0, "disc": 0, "grok_calls": 0,
             "round": 1, "won": 0, "lost": 0, "day": new_day(CFG["start_usd"]), "history": []}
@@ -562,6 +562,7 @@ def load():
         old["won"] = sum(c["pnl"] > 0 for c in old["closed"])
         old["lost"] = len(old["closed"]) - old["won"]
         old["day"] = {**new_day(CFG["start_usd"]), "won": old["won"], "lost": old["lost"]}
+    old.setdefault("restart", None)
     old.setdefault("start_usd", 120)    # alle gamle runder startede med 120
     return {**new_state(), **old}
 

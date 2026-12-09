@@ -229,3 +229,12 @@ def test_switched_off_setup_is_never_bought(world, monkeypatch):
     m["ch5"], m["buys5"], m["sells5"] = 10, 30, 10
     h, (name, score, text) = B.hunters(m, g, [], [])
     assert name != "frisk" and B.consensus(g, score) < 0.95
+
+
+def test_restart_tag_starts_new_round_once(world, monkeypatch):
+    st = world["bot"].st
+    st["cash"] = 30
+    monkeypatch.setitem(B.CFG, "restart", "ny")
+    world["bot"].upkeep()
+    world["bot"].upkeep()
+    assert st["round"] == 2 and st["cash"] == 120 and st["history"][0]["to"] == 30

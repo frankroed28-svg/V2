@@ -5,6 +5,7 @@ Starter med $500 papirpenge og handler friske Solana-memecoins døgnet rundt. In
 - **Resultat nu:** [STATUS](../../blob/data/data/STATUS.md)
 - **Stop:** Actions → v2 bot → menuen ••• → Disable workflow, og afbryd derefter kørslen med Cancel workflow
 - **Start igen:** Enable workflow og derefter Run workflow
+- **Ny runde med det samme:** ret teksten i `restart` i config.json.
 - **Er saldoen under $25 uden åbne positioner**, er runden tabt, og en ny starter med $500. Tabet står i "Dag for dag".
 - **Drift:** hver kørsel varer 5 timer og 40 minutter og starter selv den næste. Et ur hver 2. time er reserve. Saldo og positioner ligger på branch `data`.
 - **Regler:** [config.json](config.json)
