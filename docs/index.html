@@ -73,7 +73,7 @@ $("img").onerror=()=>$("img").hidden=true;
 function coin(m){$("coin").hidden=!m?.mint;if(!m?.mint)return;const i=$("img"),src=(m.img||"").startsWith("https://cdn.dexscreener.com/")?m.img:"";if((i.getAttribute("src")||"")!==src){i.hidden=!src;src?i.src=src:i.removeAttribute("src")}
  $("cname").textContent=m.name||m.sym;$("csym").textContent="Fundet kl. "+(m.first?time(m.first):"–");$("cprice").textContent=price(m.price);$("cch").textContent=(m.ch5<0?"−":"+")+Math.abs(m.ch5).toLocaleString("da-DK",{maximumFractionDigits:1})+" %";$("cch").className=tone(m.ch5);
  $("cage").textContent=m.age<120?m.age+" min.":Math.round(m.age/60)+" timer";$("cliq").textContent="$"+n0(Math.round(m.liq));$("link").href=dex(m.mint)}
-function verdict(m){if(m.veto)return"Blokeret: "+m.veto;if(m.bought)return"Købt";if(m.score>=D.need)return"Klar, men blev ikke købt";return`Score ${dec(m.score)}, kræver ${dec(D.need)}`}
+function verdict(m){const n=m.need??D.need;if(m.veto)return"Blokeret: "+m.veto;if(m.bought)return"Købt";if(m.waiting)return"Venter 2 min. for at se, om kursen holder";if(m.score>=n)return"Klar, men blev ikke købt";return`Score ${dec(m.score)}, kræver ${dec(n)}`+(n>D.need?" (har tabt før)":"")}
 function chips(list,n){const box=$("coins"),x=box.scrollLeft;box.replaceChildren();list.forEach((c,i)=>{const b=E(box,"button",(i===n?"now ":"")+(c.bought?"yes":c.veto?"no":""),c.sym);b.setAttribute("aria-pressed",pick!=null&&pick===c.mint);b.onclick=()=>{pick=pick===c.mint?null:c.mint;wake?.()}});box.scrollLeft=x;
  const b=box.children[n];if(pick==null&&b)box.scrollLeft=b.offsetLeft-box.offsetLeft-40}
 async function play(){let n=0;for(;;){const list=D?.looking||[];

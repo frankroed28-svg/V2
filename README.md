@@ -12,6 +12,8 @@ Starter med $500 papirpenge og handler friske Solana-memecoins døgnet rundt. In
 
 Købssignaler, der er slået fra, står under `off` i config.json. "frisk" blev slået fra 9/12, fordi 82 handler gav −$326.
 
+Før et køb venter botten 2 minutter. Er kursen faldet mere end 3 % i mellemtiden, droppes købet. En mønt, der har givet tab, kræver en score på 0,99 i 7 dage. Mens botten ejer noget, tjekkes kursen hvert 5. sekund.
+
 ## De 10 agenter
 
 | Vagter (0 er et veto) | Jægere (finder købet) |

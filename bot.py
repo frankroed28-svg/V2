@@ -406,6 +406,10 @@ class Bot:
             fh.write(json.dumps(self.st["closed"][-1], ensure_ascii=False) + "\n")
         for box in (self.st, self.st["day"]):
             box["won" if pnl > 0 else "lost"] += 1
+        if pnl > 0:
+            self.st["losers"].pop(mint, None)
+        else:
+            self.st["losers"][mint] = round(now())
         self.st["cool"][mint] = now()
         del self.st["pos"][mint]
         self.log("SALG" if pnl > 0 else "TAB", p["sym"], why, pnl)
@@ -424,6 +428,13 @@ class Bot:
                 self.sell(mint, *rule, m)
             elif m["price"] > p["entry"]:
                 self.ask_grok(m)
+
+    def guard_positions(self):
+        pos = self.st["pos"]
+        try:
+            self.manage(quotes(pos, {k: p["pair"] for k, p in pos.items()}))
+        except Exception as e:  # noqa: BLE001
+            self.error("kurser", e)
 
     def hunt(self, live):
         st, t, looked, seen = self.st, now(), 0, []
@@ -469,7 +480,22 @@ class Bot:
             view.update(score=round(c, 2), agents={k: round(v, 2) for k, v in {**g, **h}.items()})
             if s < 0.5:     # kan kun købes, mens kravet er sænket
                 name, text = "uden signal", "sikker, men uden købssignal"
-            if c >= need() and len(st["pos"]) < CFG["max_positions"]:
+            req = max(need(), CFG["loser_consensus"]) if m["mint"] in st["losers"] else need()
+            view["need"] = req
+            wait = st["pending"].get(m["mint"])
+            if c < req or len(st["pos"]) >= CFG["max_positions"]:
+                st["pending"].pop(m["mint"], None)
+            elif not wait and CFG["confirm_sec"] > 0:     # vent og se, om kursen holder
+                st["pending"][m["mint"]] = {"ts": t, "price": m["price"]}
+                view["waiting"] = True
+            elif wait and m["price"] < wait["price"] * (1 - CFG["confirm_drop_pct"] / 100):
+                del st["pending"][m["mint"]]
+                st["cool"][m["mint"]] = t
+                self.log("DROPPET", m["sym"], f"kursen faldt {(1 - m['price'] / wait['price']) * 100:.0f}% mens den ventede")
+            elif wait and t - wait["ts"] < CFG["confirm_sec"]:
+                view["waiting"] = True
+            else:
+                st["pending"].pop(m["mint"], None)
                 self.buy(m, name, text, c)
                 view["bought"] = m["mint"] in st["pos"]
         # Til siden: købte først, derefter dem botten senest har opdaget. Godkendte får mindst halvdelen af pladserne.
@@ -511,6 +537,8 @@ class Bot:
         st["benched"] = {k: v for k, v in st["benched"].items() if v > t}
         st["strikes"] = {k: v for k, v in st["strikes"].items() if t - v["ts"] < 7200}
         st["cool"] = {k: v for k, v in st["cool"].items() if t - v < 3600}
+        st["pending"] = {k: v for k, v in st["pending"].items() if t - v["ts"] < CFG["confirm_sec"] + 180}
+        st["losers"] = {k: v for k, v in st["losers"].items() if t - v < CFG["loser_days"] * 86400}
         st["first"] = {k: v for k, v in st["first"].items() if t - v < 90000}
         st["active_boosts"] = {k: v for k, v in st["active_boosts"].items() if k in st["watch"] or k in st["pos"]}
         if len(st["curve"]) > 1000:     # halvér opløsningen på den ældste halvdel
@@ -549,7 +577,7 @@ def new_day(equity):
 def new_state():
     return {"start": now(), "updated": now(), "start_usd": CFG["start_usd"], "restart": CFG.get("restart"), "cash": CFG["start_usd"], "pos": {}, "closed": [], "log": [],
             "curve": [[round(now()), CFG["start_usd"]]], "watch": {}, "seen": [], "active_boosts": {}, "attention": {},
-            "passed": {}, "blocked": {}, "cool": {}, "errors": {}, "looking": [], "first": {}, "strikes": {}, "benched": {}, "funnel": {}, "ticks": 0, "disc": 0, "grok_calls": 0,
+            "passed": {}, "blocked": {}, "cool": {}, "pending": {}, "losers": {}, "errors": {}, "looking": [], "first": {}, "strikes": {}, "benched": {}, "funnel": {}, "ticks": 0, "disc": 0, "grok_calls": 0,
             "round": 1, "won": 0, "lost": 0, "day": new_day(CFG["start_usd"]), "history": []}
 
 
@@ -563,6 +591,15 @@ def load():
         old["lost"] = len(old["closed"]) - old["won"]
         old["day"] = {**new_day(CFG["start_usd"]), "won": old["won"], "lost": old["lost"]}
     old.setdefault("restart", None)
+    if "losers" not in old:     # husk mønter, der allerede har tabt
+        old["losers"] = {}
+        if (DATA / "trades.jsonl").exists():
+            for line in (DATA / "trades.jsonl").read_text().splitlines():
+                x = json.loads(line)
+                if x["pnl"] > 0:
+                    old["losers"].pop(x["mint"], None)
+                elif now() - x["ts"] < CFG["loser_days"] * 86400:
+                    old["losers"][x["mint"]] = x["ts"]
     old.setdefault("start_usd", 120)    # alle gamle runder startede med 120
     return {**new_state(), **old}
 
@@ -624,7 +661,10 @@ def run(seconds, commit):
             if commit and now() - last >= CFG["commit_every_sec"]:
                 last = now()
                 push()
-            time.sleep(max(0.0, min(CFG["tick_sec"] - (now() - t), end - now())))
+            while now() < min(t + CFG["tick_sec"], end):    # ejer botten noget, tjekkes kursen tit
+                time.sleep(max(0.0, min(CFG["fast_sec"], t + CFG["tick_sec"] - now(), end - now())))
+                if st["pos"] and now() < t + CFG["tick_sec"] - 1:
+                    bot.guard_positions()
     except KeyboardInterrupt:   # GitHub afbryder, fx når koden ændres. Gem først.
         print("afbrudt, gemmer", flush=True)
     save(st)

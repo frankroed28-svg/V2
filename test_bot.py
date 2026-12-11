@@ -44,6 +44,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setitem(B.CFG, "consensus_temp", None)
     monkeypatch.setitem(B.CFG, "start_usd", 120)
     monkeypatch.setitem(B.CFG, "off", [])
+    monkeypatch.setitem(B.CFG, "confirm_sec", 0)
     w["bot"] = B.Bot(B.new_state())
     return w
 
@@ -238,3 +239,43 @@ def test_restart_tag_starts_new_round_once(world, monkeypatch):
     world["bot"].upkeep()
     world["bot"].upkeep()
     assert st["round"] == 2 and st["cash"] == 120 and st["history"][0]["to"] == 30
+
+
+def test_waits_and_buys_only_if_price_holds(world, monkeypatch):
+    clock = [time.time()]
+    monkeypatch.setattr(B, "now", lambda: clock[0])
+    monkeypatch.setitem(B.CFG, "confirm_sec", 120)
+    spike(world)
+    bot = world["bot"]
+    assert not bot.st["pos"] and MINT in bot.st["pending"]
+    clock[0] += 130
+    world["boost"] += 10
+    bot.last_disc = 0
+    bot.tick()
+    assert MINT in bot.st["pos"]
+
+
+def test_drops_buy_if_price_falls_while_waiting(world, monkeypatch):
+    clock = [time.time()]
+    monkeypatch.setattr(B, "now", lambda: clock[0])
+    monkeypatch.setitem(B.CFG, "confirm_sec", 120)
+    spike(world)
+    world["pair"] = pair(price=0.95)
+    clock[0] += 30
+    world["bot"].tick()
+    assert not world["bot"].st["pending"] and not world["bot"].st["pos"]
+    assert world["bot"].st["log"][0]["kind"] == "DROPPET"
+
+
+def test_loser_needs_099(world, monkeypatch):
+    spike(world)
+    world["pair"] = pair(price=0.5)
+    world["bot"].tick()
+    st = world["bot"].st
+    assert MINT in st["losers"]
+    st["cool"], world["pair"] = {}, pair(vol5=6500)   # score ca. 0,97
+    world["boost"] += 10
+    world["bot"].last_disc = 0
+    world["bot"].tick()
+    assert not st["pos"] and st["looking"][0]["need"] == 0.99
+    assert B.need() < st["looking"][0]["score"] < 0.99
